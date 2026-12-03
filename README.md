@@ -1219,7 +1219,7 @@ Projects with `config.yaml`, `themes/<name>/` and `web/` (`web/app`, `web/wsgi.p
 | `notifications.language` | the first of `app.locales` | The language of the guardian's findings and of notifications sent as source texts. |
 | `notifications.history` | `false` | Keep every notification sent in `STATE_DIR/notifications/history.jsonl` (`notify.history()`). |
 | `guardian.enabled` | `false` | Runs the guardian. Its other keys override the guardian's settings. See [Guardian](#guardian). |
-| `backup` | – | Settings of `<app> backup` (`dir`, `keep_hours`, `keep_days`, `state`, `max_age_hours`, `mirror_dir`, `include`); with the section the status shows a backup tile. See [Backups](#backups). |
+| `backup` | – | Settings of `<app> backup` (`dir`, `retention`, `state`, `max_age_hours`, `mirror_dir`, `include`); with the section the status shows a backup tile. See [Backups](#backups). |
 
 A module may keep its own settings in a section of its name (`cfg.section("notes")`). The settings the admins changed in the web app are laid over `config.yaml` in every process (see [Settings](#settings)). Secrets never go into `config.yaml`; they come from the environment, filled from env files at the start of every process (the real environment wins, then the first file that names a variable):
 
@@ -2067,13 +2067,17 @@ With `guardian: {enabled: true}` the guardian service runs every check every `in
 Between its runs the guardian watches the service directory (it subscribes to `$KV.services.>`) and, with `NATS_MONITOR`, the servers' `/healthz` every 3 seconds (`flaskspark.core.services.guardian.watch.StatusWatch`): a new or stopped instance, a change of `ok` or of the role, a heartbeat gone stale or a server going away reloads the status tiles at once (at most one event per 2 seconds) and brings the next run of the checks forward (at most one per 5 seconds). Its notifications still wait for their grace time, so a short blip shows on the tiles but alerts nobody. `myapp guard-check` runs the checks once and prints the findings.
 
 ### Backups
-`myapp backup` (e.g. from a systemd timer or cron every 15 minutes) copies the database consistently through the database API (also while the services write), checks and gzips it (`db-<stamp>.db.gz`), archives the state directory (`state-<stamp>.tar.gz`, with the [attachments](#attachments) below `STATE_DIR/attachments`, without the database, backups, sessions, the NATS store, temporary files and any folder with a `.nobackup` file, e.g. the attachments' thumbnails) and prunes: every backup of the last `keep_hours`, then the newest per day for `keep_days`. Secrets are never part of a backup.
+`myapp backup` (e.g. from a systemd timer or cron every 15 minutes) copies the database consistently through the database API (also while the services write), checks and gzips it (`db-<stamp>.db.gz`), archives the state directory (`state-<stamp>.tar.gz`, with the [attachments](#attachments) below `STATE_DIR/attachments`, without the database, backups, sessions, the NATS store, temporary files and any folder with a `.nobackup` file, e.g. the attachments' thumbnails) and rotates them by generations, each kind (`db`, `state`) on its own: the newest backup of every hour for a day, of every day for a week, of every ISO week (Monday to Sunday) for a month, of every month for a year and of every year forever; a backup in several tiers stays once, the newest one of a kind always. How long each tier lasts is set in `retention` (`<n>h`, `d`, `w`, `m`, `y`, `forever`, `0` turns a tier off); when it cannot be read, nothing is removed. `flaskspark.core.backup.keep()` is the choice itself, a pure function of the times. Secrets are never part of a backup.
 
 ```yaml
 backup:
   dir: /var/backups/myapp   # default STATE_DIR/backups
-  keep_hours: 48
-  keep_days: 7
+  retention:                # how long each tier of the rotation lasts (these are the defaults)
+    hourly: 1d
+    daily: 7d
+    weekly: 1m
+    monthly: 1y
+    yearly: forever
   state: true               # the state directory too
   max_age_hours: 26         # the backup tile warns when the latest one is older
   mirror_dir: /mnt/share/myapp   # optional: every run copies the backup folder there (and removes what was pruned)

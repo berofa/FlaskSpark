@@ -9,7 +9,9 @@ Every run:
   what must not leave the host, e.g. keys); the same archive holds the further directories of config.yaml
   `backup.include` and of the modules (Module.backup_paths) under extra/<absolute path> (NOBACKUP, temporary files and
   logs are left out there too);
-- prune: every backup of the last `keep_hours`, then the newest one per day for `keep_days`;
+- prune (rotation by generations, each kind on its own): the newest backup of every hour for a day, of every day for
+  a week, of every ISO week for a month, of every month for a year and of every year forever (`retention`, the
+  choice itself is the pure function keep()); the newest backup of a kind always stays;
 - mirror (with `mirror_dir`): the backup folder to a second folder (e.g. a network share with backup jobs of its own);
   files pruned locally go there too. A mirror folder that is not there (the share away) only skips the mirror.
 
@@ -17,8 +19,12 @@ config.yaml:
 
     backup:
       dir: ~/backups/myapp      # default STATE_DIR/backups
-      keep_hours: 48
-      keep_days: 7
+      retention:                # how long each tier lasts: <n>h|d|w|m|y, forever, 0 = tier off
+        hourly: 1d
+        daily: 7d
+        weekly: 1m
+        monthly: 1y
+        yearly: forever
       state: true               # the state directory too
       max_age_hours: 26         # the status tile warns when the latest backup is older
       mirror_dir: /mnt/share/myapp   # optional: a copy of the backup folder
@@ -41,15 +47,19 @@ import shutil
 import tarfile
 import tempfile
 import time
-from datetime import datetime
+from collections.abc import Callable, Iterable
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import db, paths
 
 log = logging.getLogger(__name__)
 
-DEFAULTS = {"dir": "", "keep_hours": 48, "keep_days": 7, "state": True, "max_age_hours": 26, "mirror_dir": "",
-            "include": []}
+#: how long each tier of the rotation lasts (keep(): the newest backup of each hour, day, ISO week, month, year)
+RETENTION = {"hourly": "1d", "daily": "7d", "weekly": "1m", "monthly": "1y", "yearly": "forever"}
+DEFAULTS = {"dir": "", "retention": RETENTION, "state": True, "max_age_hours": 26, "mirror_dir": "", "include": []}
+#: settings of earlier versions, no longer read
+OBSOLETE = ("keep_hours", "keep_days")
 NAME = re.compile(r"^(db|state)-(\d{8}-\d{6})\.(db\.gz|tar\.gz)$")
 STAMP = "%Y%m%d-%H%M%S"
 #: a folder with this file is never part of a backup; the modules mark them, the core knows no names
@@ -60,7 +70,12 @@ STATE_EXCLUDE_SUFFIX = (".log", ".tmp", ".part", "-wal", "-shm", "-journal")
 
 
 def settings(cfg) -> dict:
-    out = {**DEFAULTS, **((cfg.section("backup") or {}) if cfg is not None else {})}
+    given = (cfg.section("backup") or {}) if cfg is not None else {}
+    out = {**DEFAULTS, **given}
+    for key in OBSOLETE:
+        if key in given:
+            log.warning("backup: %s is no longer read, the rotation follows backup.retention", key)
+    out["retention"] = {**RETENTION, **(given.get("retention") or {})}
     out["dir"] = Path(out["dir"]).expanduser() if out["dir"] else paths.STATE_DIR / "backups"
     out["mirror_dir"] = Path(out["mirror_dir"]).expanduser() if out["mirror_dir"] else None
     include = out["include"] or []
@@ -173,26 +188,76 @@ def backups(dest: Path) -> list[tuple[str, float, Path]]:
     return sorted(out, key=lambda b: (b[1], b[0]))
 
 
-def prune(dest: Path, keep_hours: float, keep_days: float, now: float | None = None) -> list[Path]:
-    """Keep every backup of the last keep_hours, then the newest one per day for keep_days; returns the removed files."""
-    now = now or time.time()
-    by_kind: dict[str, list[tuple[float, Path]]] = {}
+#: the tiers of the rotation, newest first, each with the period a backup belongs to
+TIERS: dict[str, Callable[[datetime], tuple]] = {
+    "hourly": lambda t: (t.year, t.month, t.day, t.hour),
+    "daily": lambda t: (t.year, t.month, t.day),
+    "weekly": lambda t: tuple(t.isocalendar())[:2],  # ISO week: Monday to Sunday, also across New Year
+    "monthly": lambda t: (t.year, t.month),
+    "yearly": lambda t: (t.year,),
+}
+PERIOD = re.compile(r"^(\d+)\s*([hdwmy])$")
+
+
+def _start(value, now: datetime) -> datetime | None | bool:
+    """The start of a tier's window: a datetime, None (forever) or False (the tier off). Raises ValueError."""
+    if value is None or value == "forever":
+        return None
+    if value == 0 or value == "0" or value == "off" or value is False:
+        return False
+    m = PERIOD.match(value.strip().lower()) if isinstance(value, str) else None
+    if not m:
+        raise ValueError(f"not a period: {value!r} (<n>h|d|w|m|y, forever, 0)")
+    n, unit = int(m.group(1)), m.group(2)
+    if unit in "hdw":
+        return now - timedelta(**{{"h": "hours", "d": "days", "w": "weeks"}[unit]: n})
+    months = n * (12 if unit == "y" else 1)
+    year, month = divmod(now.year * 12 + now.month - 1 - months, 12)
+    month += 1
+    last = (datetime(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)).day  # 31 Mar - 1 m = 28 Feb
+    return now.replace(year=year, month=month, day=min(now.day, last))
+
+
+def keep(times: Iterable[datetime], now: datetime, retention: dict | None = None) -> set[datetime]:
+    """Which backups of one kind stay (a pure function: their times in, the ones to keep out). Each tier keeps the
+    newest backup of each of its periods (hour, day, ISO week, month, year) whose newest backup lies within the tier's
+    window (`retention`, default RETENTION); a backup in several tiers stays once. The newest backup and any later
+    than `now` always stay. Raises ValueError for an unknown tier or a period that cannot be read."""
+    rules = {**RETENTION, **(retention or {})}
+    unknown = set(rules) - set(TIERS)
+    if unknown:
+        raise ValueError(f"unknown tiers of the rotation: {', '.join(sorted(unknown))}")
+    starts = {tier: _start(rules[tier], now) for tier in TIERS}  # checks every period before anything is chosen
+    times = sorted(set(times))
+    kept = {t for t in times if t > now}
+    past = [t for t in times if t <= now]
+    if past:
+        kept.add(past[-1])
+    for tier, period in TIERS.items():
+        start = starts[tier]
+        if start is False:
+            continue
+        newest: dict[tuple, datetime] = {}
+        for t in past:  # oldest first: the last one of a period wins
+            newest[period(t)] = t
+        kept.update(t for t in newest.values() if start is None or t >= start)
+    return kept
+
+
+def prune(dest: Path, retention: dict | None = None, now: float | None = None) -> list[Path]:
+    """Rotate the backups in `dest`, each kind on its own (keep()); returns the removed files. Nothing is removed
+    when the retention cannot be read (ValueError)."""
+    now_ = datetime.fromtimestamp(now or time.time())
+    by_kind: dict[str, list[tuple[datetime, Path]]] = {}
     for kind, ts, p in backups(dest):
-        by_kind.setdefault(kind, []).append((ts, p))
+        by_kind.setdefault(kind, []).append((datetime.fromtimestamp(ts), p))
     removed = []
     for items in by_kind.values():
-        days_kept: set[str] = set()
-        for ts, p in sorted(items, reverse=True):
-            age = now - ts
-            day = datetime.fromtimestamp(ts).strftime("%Y-%m-%d")
-            if age <= keep_hours * 3600:
-                days_kept.add(day)  # the day has its backups already
-                continue
-            if age <= keep_days * 86400 and day not in days_kept:
-                days_kept.add(day)
-                continue
-            p.unlink()
-            removed.append(p)
+        stays = keep([t for t, _ in items], now_, retention)
+        for t, p in items:
+            if t not in stays:
+                p.unlink()
+                removed.append(p)
     return removed
 
 
@@ -252,7 +317,11 @@ def run(cfg, url: str | None = None, now: float | None = None) -> dict:
             pass  # not a file (a database server)
         stf = backup_state(state_dir, s["dir"], when, exclude=(s["dir"], *live), extra=extra)
         result["state"] = str(stf)
-    removed = prune(s["dir"], s["keep_hours"], s["keep_days"], now)
+    try:
+        removed = prune(s["dir"], s["retention"], now)
+    except ValueError as exc:  # a mistake in backup.retention: keep everything, the backup itself is there
+        log.error("backups not pruned: %s", exc)
+        removed = []
     result["pruned"] = len(removed)
     if s["mirror_dir"] is not None:
         try:

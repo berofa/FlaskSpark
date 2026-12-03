@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Backups are rotated by generations, each kind on its own: the newest backup of every hour for a day, of every day
+  for a week, of every ISO week for a month, of every month for a year and of every year forever (`backup.retention`,
+  the choice is the pure function `backup.keep()`). `backup.prune(dest, retention, now)` replaces
+  `prune(dest, keep_hours, keep_days, now)`; the settings `keep_hours` and `keep_days` are no longer read (a warning
+  in the log). A retention that cannot be read removes nothing.
+
 ## [1.2.0] - 2026-11-25
 
 ### Added

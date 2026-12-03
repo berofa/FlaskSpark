@@ -7,7 +7,6 @@ import json
 import socket
 import sqlite3
 import time
-from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -539,18 +538,17 @@ def test_backup_refuses_a_broken_copy(tmp_path):
     con.close()
 
 
-def test_backup_prune_keeps_hours_then_one_per_day(tmp_path):
-    now = datetime(2026, 1, 10, 12, 0).timestamp()
-    stamps = ["20260110-113000", "20260109-130000", "20260109-090000", "20260108-230000", "20260108-100000",
-              "20260101-120000"]
-    for s in stamps:
-        (tmp_path / f"db-{s}.db.gz").write_bytes(b"x")
-    (tmp_path / "unrelated.txt").write_text("stays")
-    removed = {p.name for p in backup.prune(tmp_path, keep_hours=24, keep_days=7, now=now)}
-    # within 24 h: all; then the newest of each day not kept yet, for 7 days
-    assert removed == {"db-20260109-090000.db.gz", "db-20260108-100000.db.gz", "db-20260101-120000.db.gz"}
-    assert (tmp_path / "unrelated.txt").exists()
-    assert backup.latest(tmp_path).name == "db-20260110-113000.db.gz"
+def test_backup_run_with_a_broken_retention_keeps_everything(app, tmp_path, monkeypatch):
+    from flaskspark.core import paths
+
+    monkeypatch.setattr(paths, "STATE_DIR", tmp_path / "state")
+    dest = tmp_path / "backups"
+    dest.mkdir()
+    (dest / "db-20000101-000000.db.gz").write_bytes(b"old")
+    cfg = cfg_of(backup={"dir": str(dest), "state": False, "retention": {"hourly": "often"}})
+    result = backup.run(cfg)
+    assert Path(result["db"]).is_file() and result["pruned"] == 0
+    assert (dest / "db-20000101-000000.db.gz").exists()
 
 
 def test_backup_of_the_state_directory_leaves_out_what_it_must(tmp_path):
@@ -639,7 +637,7 @@ def test_backup_mirror_copies_and_removes_and_the_tile_tells(app, tmp_path, monk
     share.mkdir()
     (share / "db-20000101-000000.db.gz").write_bytes(b"old")  # pruned locally long ago
     (share / "notes.txt").write_text("kept")  # not a backup: left alone
-    result = backup.run(cfg, now=time.time() + 1)
+    result = backup.run(cfg, now=time.time() + 3600)  # the next hour: the rotation keeps both
     assert result["mirror"] == {"copied": 2, "removed": 1}
     assert sorted(p.name for p in share.iterdir() if p.name.startswith("db-")) == \
         sorted(p.name for p in (tmp_path / "backups").iterdir())
