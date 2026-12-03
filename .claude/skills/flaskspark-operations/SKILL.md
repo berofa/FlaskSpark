@@ -64,8 +64,12 @@ myapp backup | backup-list | backup-check <file> | backup-restore <file> [--yes]
 ```yaml
 backup:
   dir: /var/backups/myapp      # Default STATE_DIR/backups
-  keep_hours: 48
-  keep_days: 7
+  retention:                   # Rotation pro Art: das letzte Backup jeder Stunde/Tag/Woche/Monat/Jahr
+    hourly: 1d                 # Standardwerte; <n>h|d|w|m|y, forever, 0 = Stufe aus
+    daily: 7d
+    weekly: 1m
+    monthly: 1y
+    yearly: forever
   state: true                  # Zustandsverzeichnis mitsichern (Anhänge inklusive)
   max_age_hours: 26            # Kachel warnt bei älterem Backup
   mirror_dir: /mnt/share/myapp # optional: Kopie auf zweites Ziel
