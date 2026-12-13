@@ -1,5 +1,5 @@
 {% extends "layouts/main.html" %}
-{#- The profile (signed in; without any sign-in, auth: none, only the modules' sections): the modules' sections (PAGE_SECTIONS["profile"]) and «Accounts»
+{#- The profile (signed in; without any sign-in, auth: none, only the modules' sections): the modules' sections (PAGE_SECTIONS["profile"]), the link to «Notifications» and «Accounts»
     (flaskspark.core.accounts) in <ui-user-accounts> (flaskspark/ui-user-accounts.js, JSON API /api/accounts). -#}
 {% block page_title %}{{ _("Profile") }}{% endblock %}
 {% block content %}
@@ -10,6 +10,12 @@
   </div>
   <div class="app-stack">
     {% for template in sections %}{% include template %}{% endfor %}
+    {% if notifications %}
+      <ui-card class="d-block" heading="{{ _('Notifications') }}" icon="bell" data-profile-notifications>
+        <p class="mb-2">{{ _("Which events reach you, when and over which channels (ntfy, e-mail, in the application).") }}</p>
+        <ui-button size="sm" variant="primary" href="{{ url_for('core_profile_notifications') }}">{{ _("Set up notifications") }}</ui-button>
+      </ui-card>
+    {% endif %}
     {% if accounts %}
       <ui-card class="d-block">
         <ui-user-accounts src="{{ url_for('core_accounts') }}"></ui-user-accounts>

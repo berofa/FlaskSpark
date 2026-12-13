@@ -27,14 +27,19 @@ form, stored with severity and status, shown and sent the same way everywhere.
 - **Rendering** (render.render(event, kind)): one look for ntfy, mail and chat messages, within their limits.
 - **Actions** (actions.sign / use, actions.register(name, handler)): buttons outside the application are signed links
   that expire and work once (/eventlog/action/<token>).
+- **Subscriptions** (subscriptions.py, channels.py): every user decides which events reach them over which of their
+  own channels (ntfy, mail, toast, …), when, and how often («Profile › Notifications»); without a rule nothing is
+  sent. flaskspark.core.notify.Notifier.report() sends through them.
 
-Tables: core_events, core_event_severities, core_event_action_uses (flaskspark.core.models).
+Tables: core_events, core_event_severities, core_event_action_uses, core_notify_channels, core_notify_rules,
+core_notify_sent (flaskspark.core.models).
 """
 
 from __future__ import annotations
 
 from .model import (ACKNOWLEDGED, ACTIVE, CRITICAL, INFO, LOG, NONE, OPEN, RESOLVED, SEVERITIES, WARNING, Action,
                     Event, EventError, more_severe)
+from . import channels, subscriptions
 from .store import (RETENTION_DAYS, Reported, acknowledge, attach, children, get, kinds, prune, query, report, resolve,
                     retention, set_severity, severities, severity_for)
 
@@ -42,4 +47,5 @@ __all__ = [
     "ACKNOWLEDGED", "ACTIVE", "CRITICAL", "INFO", "LOG", "NONE", "OPEN", "RESOLVED", "SEVERITIES", "WARNING", "Action",
     "Event", "EventError", "more_severe", "RETENTION_DAYS", "Reported", "acknowledge", "attach", "children", "get",
     "kinds", "prune", "query", "report", "resolve", "retention", "set_severity", "severities", "severity_for",
+    "channels", "subscriptions",
 ]

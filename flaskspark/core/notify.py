@@ -20,10 +20,13 @@
   app.locales); a text that is no source text stays as it is.
 - History (opt-in, config.yaml `notifications.history: true`): every message sent goes into the event log
   (flaskspark.core.eventlog, type "notification", muted ones too, marked); history() reads the latest.
-- Events (flaskspark.core.eventlog): report(event) stores an event and sends it, rendered for each channel
-  (eventlog.render: one look everywhere, buttons as signed links when config.yaml `eventlog.base_url` is set), when it
-  is new or became more severe; resolve(source, key) sends the resolved message. LOG events are only stored. Who gets
-  what, when and over which channel (subscriptions) comes later; today every channel gets every event.
+- Events (flaskspark.core.eventlog): report(event) stores an event and, when it is new or became more severe, sends
+  it to the users whose subscriptions ask for it (flaskspark.core.eventlog.subscriptions: their own rules and
+  channels, «Profile › Notifications»), rendered for each channel (eventlog.render: one look everywhere, buttons as
+  signed links when config.yaml `eventlog.base_url` is set); resolve(source, key) sends the resolved message to those
+  who got the problem and asked for it. LOG events are only stored; without a rule nobody gets anything. Events no
+  longer go to the global channels (those of the environment): they are for send() only. A user channel's message
+  goes through the queue like the others (job channel "user:<id>"), a toast (immediate kind) at once.
 
 A message: {ts, title, message, priority (1 min ... 5 urgent, ntfy's scale), tags, click, category, buttons
 [{label, url}] (optional)}.
@@ -171,6 +174,41 @@ def late_title(entry: dict, now: float | None = None) -> str:
     return entry["title"]
 
 
+# --- the users' own channels (flaskspark.core.eventlog.subscriptions) -----------------------------------------------
+USER_CHANNEL = "user:"  # a job's or outbox entry's channel "user:<id>": a user's channel (core_notify_channels)
+
+
+def user_channel(channel_id: int) -> str:
+    return f"{USER_CHANNEL}{channel_id}"
+
+
+def resolve_user_channel(name: str, cfg=None) -> NotificationChannel | None:
+    """The NotificationChannel of "user:<id>"; None when it is gone, switched off or its kind is not available."""
+    from .eventlog import subscriptions
+
+    try:
+        info = subscriptions.load_channel(int(name[len(USER_CHANNEL):]))
+    except (TypeError, ValueError):
+        return None
+    if info is None or not info.enabled:
+        return None
+    return subscriptions.build(info, cfg)
+
+
+def user_language(user_id: int, url: str | None = None) -> str | None:
+    """The language a user chose in the application (the personal setting core.language), None: the application's."""
+    from . import db
+    from .models import UserSetting
+
+    try:
+        with db.for_module(db.CORE, url).session() as s:
+            row = s.scalars(db.select(UserSetting).where(UserSetting.user_id == user_id,
+                                                         UserSetting.key == "core.language")).first()
+            return (row.value or {}).get("code") if row is not None else None
+    except Exception:  # noqa: BLE001 - the application's language then
+        return None
+
+
 # --- the history (opt-in): in the event log --------------------------------------------------------------------------
 def history_enabled(cfg) -> bool:
     return bool(cfg is not None and (cfg.section("notifications") or {}).get("history", False))
@@ -282,52 +320,93 @@ class Notifier:
 
     # --- events (flaskspark.core.eventlog) -------------------------------------------------------------------------
     def report(self, event, resolved: bool = False, url: str | None = None):
-        """Store an event in the event log and send it over every channel when it is new or became more severe
+        """Store an event in the event log and send it to its subscribers when it is new or became more severe
         (not LOG events, not muted types: `enabled(event.type)`). Returns eventlog.Reported."""
         from . import eventlog
 
         done = eventlog.report(event, resolved=resolved, cfg=self.cfg, url=url)
         if (done.created or done.escalated) and done.event.severity != eventlog.LOG:
-            self.send_event(done.event)
+            self.send_event(done.event, url=url)
         return done
 
     def resolve(self, source: str, key: str, summary: str | None = None, params: dict | None = None,
                 url: str | None = None):
-        """The problem of this source and key is over: resolved in the event log and told over every channel (if it
-        was told when it began: not for LOG events). Returns the event or None."""
+        """The problem of this source and key is over: resolved in the event log and told to the subscribers who got
+        the problem and asked for «resolved» (not for LOG events). Returns the event or None."""
         from . import eventlog
 
         event = eventlog.resolve(source, key, summary, params, url=url)
         if event is not None and event.severity != eventlog.LOG:
-            self.send_event(event)
+            self.send_event(event, url=url)
         return event
 
-    def send_event(self, event) -> bool:
-        """Send an event (as it is, not stored), rendered for each channel."""
-        from .eventlog import render
+    def send_event(self, event, url: str | None = None, now: float | None = None) -> bool:
+        """Send an event (as it is, not stored again) to its subscribers (eventlog.subscriptions.deliveries), rendered
+        for each channel in its user's language. True when every channel has it (sent, queued or in the outbox)."""
+        from .eventlog import RESOLVED, render, subscriptions
 
         if self.enabled is not None and not self.enabled(event.type):
             log.info("muted (%s): %s", event.type, event.title)
             return True
+        resolved = event.status == RESOLVED
+        try:
+            found = subscriptions.deliveries(event, resolved=resolved, now=now, cfg=self.cfg, url=url)
+        except Exception as exc:  # noqa: BLE001 - e.g. the tables before the migration: the event stays in the log
+            log.warning("event not sent (subscriptions not readable): %s", exc)
+            return False
+        if not found:
+            log.info("no subscriber: %s", event.title)
+            return True
         base = ((self.cfg.section("eventlog") or {}).get("base_url") or "").rstrip("/") if self.cfg else ""
         action_url = (lambda token: f"{base}/eventlog/action/{token}") if base else None
-
-        def entry_for(channel):
-            msg = render.render(event, channel.render_kind, click=self.click, action_url=action_url)
+        key = f"event:{event.id}:{event.status}:{event.count}"
+        ok, reached = True, set()
+        for user_id, info, _rule in found:
+            channel = subscriptions.build(info, self.cfg)
+            if channel is None:
+                continue
+            msg = render.render(event, channel.render_kind, locale=user_language(user_id, url), click=self.click,
+                                action_url=action_url)
             entry = {"ts": event.last_ts or event.ts, "title": msg.title, "message": msg.text,
-                     "priority": msg.priority, "tags": msg.tags, "click": msg.click, "category": event.type}
+                     "priority": msg.priority, "tags": msg.tags, "click": msg.click, "category": event.type,
+                     "severity": event.severity, "event_id": event.id, "user_id": user_id}
             if msg.buttons:
                 entry["buttons"] = msg.buttons
-            return entry
+            if self._send_user(channel, info, entry, key):
+                reached.add(user_id)
+            else:
+                ok = False
+        for user_id in reached:
+            try:
+                subscriptions.record_sent(user_id, event, resolved=resolved, now=now, url=url)
+            except Exception as exc:  # noqa: BLE001 - the message went out; only the record is missing
+                log.warning("notification to user %s not recorded: %s", user_id, exc)
+        return ok
 
-        key = f"event:{event.id}:{event.status}:{event.count}"
-        return self._dispatch(entry_for, key, event.title)
+    def _send_user(self, channel: NotificationChannel, info, entry: dict, key: str) -> bool:
+        """One user channel's message: at once (an immediate kind, e.g. toast), queued, sent, or kept in the outbox."""
+        from .eventlog import channels as channel_kinds
+
+        name = user_channel(info.id)
+        kind = channel_kinds.get(info.kind)
+        if kind is not None and kind.immediate:
+            return self._deliver(channel, entry)
+        if self.queue and self._submit_as(name, entry, f"{key}:{name}"):
+            log.info("queued (%s): %s", name, entry["title"])
+            return True
+        if self.flush() and self._deliver(channel, entry):
+            log.info("sent (%s): %s", name, entry["title"])
+            return True
+        return self._keep_as(name, entry)
 
     def _submit(self, channel: NotificationChannel, entry: dict, key: str | None) -> bool:
+        return self._submit_as(channel.kind, entry, f"{key}:{channel.kind}" if key else None)
+
+    def _submit_as(self, name: str, entry: dict, key: str | None) -> bool:
         from . import jobs
 
-        return jobs.submit(KIND, {**entry, "channel": channel.kind}, priority=job_priority(entry["priority"]),
-                           valid_for=OUTBOX_MAX_AGE, key=f"{key}:{channel.kind}" if key else None)
+        return jobs.submit(KIND, {**entry, "channel": name}, priority=job_priority(entry["priority"]),
+                           valid_for=OUTBOX_MAX_AGE, key=key)
 
     def _deliver(self, channel: NotificationChannel, entry: dict, title: str | None = None) -> bool:
         try:
@@ -351,7 +430,14 @@ class Notifier:
                 if time.time() - entry["ts"] > OUTBOX_MAX_AGE:
                     log.warning("notification outbox: dropped (too old): %s", entry["title"])
                     continue
-                channel = by_kind.get(entry.get("channel"))
+                name = entry.get("channel") or ""
+                if name.startswith(USER_CHANNEL):
+                    channel = resolve_user_channel(name, self.cfg)
+                    if channel is None:
+                        log.warning("notification outbox: dropped (%s is gone): %s", name, entry["title"])
+                        continue
+                else:
+                    channel = by_kind.get(name)
                 if channel is None:
                     keep.append(entry)  # another process's channel: it sends it
                     continue
@@ -362,9 +448,12 @@ class Notifier:
         return True
 
     def _keep(self, channel: NotificationChannel, entry: dict) -> bool:
+        return self._keep_as(channel.kind, entry)
+
+    def _keep_as(self, name: str, entry: dict) -> bool:
         try:
             with self._outbox() as (waiting, keep):
-                keep.extend(waiting + [{**entry, "channel": channel.kind}])
+                keep.extend(waiting + [{**entry, "channel": name}])
         except OSError as exc:
             log.error("notification lost (%s): %s", exc, entry["title"])
             return False

@@ -18,6 +18,10 @@
                         (flaskspark.core.eventlog)
     core_event_severities  the severity an admin set for a type of event, over the one its source suggests
     core_event_action_uses  the signed action links already used (each works once)
+    core_notify_channels  the users' own notification channels (ntfy, mail, toast, …;
+                        flaskspark.core.eventlog.subscriptions)
+    core_notify_rules   which events reach a user over which of their channels, and when
+    core_notify_sent    what was sent to whom (throttling, «resolved» only after a problem was sent)
 
 On the database API, not Flask-SQLAlchemy: the services read the settings too (config.load()) and load no Flask.
 Role and user ids point at FlaskSpark's tables (roles, user) without a foreign key: those exist only in an application
@@ -34,7 +38,8 @@ from .db import (JSON, BigInteger, Boolean, Float, Index, Integer, Mapped, Model
 
 TABLES = ("core_settings", "core_role_area", "core_user_settings", "core_user_role", "core_module_chains",
           "core_accounts", "core_account_types", "core_shares", "core_share_members", "core_share_notices",
-          "core_attachments", "core_events", "core_event_severities", "core_event_action_uses")
+          "core_attachments", "core_events", "core_event_severities", "core_event_action_uses", "core_notify_channels",
+          "core_notify_rules", "core_notify_sent")
 
 
 class StoredSetting(Model):
@@ -263,3 +268,63 @@ class EventActionUse(Model):
     action: Mapped[str] = mapped_column(String(64), nullable=False)
     used: Mapped[float] = mapped_column(Float, nullable=False, index=True)
     user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+# --- subscriptions to the event log (flaskspark.core.eventlog.subscriptions) ------------------------------------------
+class NotifyChannel(Model):
+    """A user's own notification channel: its kind (flaskspark.core.eventlog.channels: ntfy, mail, toast, …), the
+    settings that are no secret (JSON) and the secret one encrypted (flaskspark.core.secrets, e.g. an ntfy token),
+    and its last test (tested: when, test_error: None when it worked)."""
+
+    __tablename__ = "core_notify_channels"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    settings: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    secret: Mapped[str | None] = mapped_column(Text, nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created: Mapped[float] = mapped_column(Float, nullable=False, default=time.time)
+    tested: Mapped[float | None] = mapped_column(Float, nullable=True)
+    test_error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class NotifyRule(Model):
+    """A user's rule: which events (a base rule: a severity only; an exception: source, type or subject contains,
+    optionally a severity) reach them over which of their channels (ids; [] = none), on which weekdays (0 = Monday)
+    and between start and end ("HH:MM", local time; both None = always), also when resolved, at most once per
+    throttle_minutes per problem."""
+
+    __tablename__ = "core_notify_rules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    severity: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    source: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    subject: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    channels: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    days: Mapped[list] = mapped_column(JSON, nullable=False, default=lambda: list(range(7)))
+    start: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    end: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    throttle_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created: Mapped[float] = mapped_column(Float, nullable=False, default=time.time)
+
+
+class NotifySent(Model):
+    """An event sent to a user (kind "problem" or "resolved", with the severity it had): for throttling (the same
+    source and throttle key) and to send «resolved» only to those who got the problem. Rows older than 30 days go."""
+
+    __tablename__ = "core_notify_sent"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    event_id: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    source: Mapped[str] = mapped_column(String(64), nullable=False)
+    throttle_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="")
+    ts: Mapped[float] = mapped_column(Float, nullable=False, index=True)

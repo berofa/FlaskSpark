@@ -251,9 +251,35 @@ class Channel(notify.NotificationChannel):
         self.entries.append(entry)
 
 
-def test_the_notifier_tells_new_and_more_severe_events_and_their_end(log, tmp_path):
+@pytest.fixture()
+def subscribed(log, monkeypatch):
+    """User 1 subscribed to every severity (with «resolved») over a channel of the kind "fake" (a Channel); the user
+    may see everything."""
+    from flaskspark.core.eventlog import channels, subscriptions
+    from flaskspark.core.models import NotifyChannel, NotifyRule, NotifySent
+
     channel = Channel()
-    notifier = notify.Notifier(Config({"eventlog": {"base_url": ""}}), channels_=[channel], outbox_dir=tmp_path)
+    monkeypatch.setitem(channels._kinds, "fake", channels.ChannelKind("fake", "Fake", build=lambda c: channel,
+                                                                      render_kind="ntfy"))
+    monkeypatch.setattr(subscriptions, "user_areas", lambda user_id, cfg=None, url=None: None)
+    from flaskspark.core import db
+
+    def clear():
+        with db.for_module(db.CORE).session() as s:
+            for model in (NotifyChannel, NotifyRule, NotifySent):
+                s.execute(db.delete(model))
+
+    clear()
+    mine = subscriptions.add_channel(1, "fake", "Phone")
+    for severity in subscriptions.BASE_SEVERITIES:
+        subscriptions.save_rule(1, {"severity": severity, "channels": [mine.id], "resolved": True})
+    yield channel
+    clear()
+
+
+def test_the_notifier_tells_new_and_more_severe_events_and_their_end(subscribed, tmp_path):
+    channel = subscribed
+    notifier = notify.Notifier(Config({"eventlog": {"base_url": ""}}), channels_=[Channel()], outbox_dir=tmp_path)
     notifier.report(problem())
     notifier.report(problem())  # the same problem again: stored, not told again
     notifier.report(problem(severity=eventlog.CRITICAL))  # more severe: told
@@ -263,12 +289,13 @@ def test_the_notifier_tells_new_and_more_severe_events_and_their_end(log, tmp_pa
         ("[monitor] web: Host not reachable", 4), ("[monitor] web: Host not reachable", 5),
         ("Resolved: [monitor] web: Host not reachable", 3)]
     assert len(eventlog.query()) == 2
+    assert notifier.channels[0].entries == []  # the global channels are for send() only
 
 
-def test_the_notifier_adds_buttons_with_a_base_url(log, tmp_path, monkeypatch):
+def test_the_notifier_adds_buttons_with_a_base_url(subscribed, tmp_path, monkeypatch):
     monkeypatch.setenv("APP_SECRET_KEY", "test-key")
-    channel = Channel()
-    notifier = notify.Notifier(Config({"eventlog": {"base_url": "https://app.example/"}}), channels_=[channel],
+    channel = subscribed
+    notifier = notify.Notifier(Config({"eventlog": {"base_url": "https://app.example/"}}), channels_=[],
                                outbox_dir=tmp_path, enabled=lambda t: t != "muted.type")
     notifier.report(problem(actions=[Action("host.shutdown", "Shut down")]))
     (entry,) = channel.entries

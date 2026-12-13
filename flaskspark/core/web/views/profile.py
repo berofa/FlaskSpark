@@ -1,7 +1,7 @@
-"""The profile of the signed-in user: the sections the modules add (Module.PAGE_SECTIONS["profile"], of the modules the visitor may use) and «Accounts»
-(flaskspark.core.accounts). Only with sign-in (RoleAccess) and only when there is something to show: a section, or a
-loaded module names account types (Module.ACCOUNT_TYPES); else the page answers 404 (the sidebar's language buttons
-keep a signed-in user's language then), and the accounts' API whenever no type is offered. A type is offered to users
+"""The profile of the signed-in user: the sections the modules add (Module.PAGE_SECTIONS["profile"], of the modules the visitor may use), a link to
+«Notifications» (flaskspark.core.web.views.notifications) and «Accounts» (flaskspark.core.accounts). With sign-in
+(RoleAccess) it always exists; without one (auth: none) only with a module's section, else it answers 404. The
+accounts' API answers 404 whenever no type is offered. A type is offered to users
 who may use one of the modules that name it (one of its areas, or it has none).
 
 GET  /profile                     the page (<ui-user-accounts>)
@@ -94,12 +94,12 @@ def _without_sign_in() -> bool:
 
 
 def available() -> bool:
-    """The profile exists for the visitor: signed in, and a section or accounts to show (the language alone makes no
-    profile: the sidebar's language buttons keep a signed-in user's choice too). In an app without sign-in (auth: none)
-    it exists as soon as a module adds a section: settings of this workstation or browser (e.g. kept by an agent on
-    it); accounts and the personal language need a sign-in."""
+    """The profile exists for the visitor: signed in (it always links to «Notifications», the user's subscriptions to
+    the event log; the language stays with the sidebar's buttons). In an app without sign-in (auth: none) it exists as
+    soon as a module adds a section: settings of this workstation or browser (e.g. kept by an agent on it); accounts,
+    notifications and the personal language need a sign-in."""
     if _signed_in():
-        return bool(sections() or offered())
+        return True  # the notifications of the event log (flaskspark.core.web.views.notifications)
     return bool(_without_sign_in() and sections())
 
 
@@ -217,7 +217,8 @@ class ProfilePageView(FlaskSparkMethodView):
         if not available():
             abort(404)
         # the language: the sidebar's buttons (kept for a signed-in user, on every device)
-        return render_template("flaskspark/profile.html", sections=sections(), accounts=accounts_available())
+        return render_template("flaskspark/profile.html", sections=sections(), accounts=accounts_available(),
+                               notifications=_signed_in())
 
 
 class AccountsApiView(FlaskSparkMethodView):

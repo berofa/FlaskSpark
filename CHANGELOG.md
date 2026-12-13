@@ -16,8 +16,22 @@ All notable changes to this project are documented in this file.
 - Event log for pages: `eventlog.query(subject=..., offset=...)`, `eventlog.kinds(areas)`,
   `eventlog.actions.run(event_id, action, user_id)`; every change emits `ev.all.eventlog` for the browsers.
 - `secrets.signing_key(module)`: a key to sign with, derived from the same key text as the encryption key.
+- Subscriptions to the event log (`flaskspark.core.eventlog.subscriptions`, `.channels`): every user's own
+  notification channels (`ntfy` with an encrypted token, `mail` over the application's SMTP account, `toast` in the
+  open pages, more kinds with `channels.register()`) and rules (a base rule per severity, exceptions by source, type
+  or subject, weekdays and time window, «resolved», a pause per problem), only for events the user may see (area),
+  on the page «Profile › Notifications» (`/profile/notifications`) with «Send test». Tables `core_notify_channels`,
+  `core_notify_rules`, `core_notify_sent` (core migration `b4d81f6c2e93`). The layout shows `toast` messages of a
+  signed-in user (`flaskspark/notify-toast.js`).
+- The core names `smtp` in `APP_ACCOUNT_TYPES`: «Settings › Accounts» offers the application's SMTP account.
+- `db.column_names(session, table)`.
 
 ### Changed
+- `Notifier.report()`, `resolve()` and `send_event()` no longer send events to the global channels (the
+  environment's ntfy): they go to the users whose subscriptions ask for them; without a rule nobody is notified.
+  `send()` keeps using the global channels. The notifications service also starts without a global channel and
+  delivers jobs for `user:<id>`.
+- With sign-in the profile always exists (it links to «Notifications»).
 - The notification history (`notifications.history`) is kept in the event log instead of
   `STATE_DIR/notifications/history.jsonl`; `notify.history()` reads it from there. `notify.history_file()`,
   `notify.HISTORY` and `notify.HISTORY_MAX_BYTES` are gone; an existing `history.jsonl` is no longer read.

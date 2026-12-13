@@ -1,5 +1,7 @@
 """Notifications service: delivers the notifications from the durable work queue (job kind flaskspark.core.notify.KIND)
-over their channel (flaskspark.core.notify.NotificationChannel; the core's: ntfy).
+over their channel (flaskspark.core.notify.NotificationChannel; the core's: ntfy): a global one (from the environment,
+for Notifier.send()) by its kind, or a user's own (job channel "user:<id>", flaskspark.core.eventlog.subscriptions),
+read from the database for every message (gone, switched off or its kind not available: skipped).
 
 Switched on in config.yaml (`notifications: {enabled: true}`); off by default, so an application without a channel is
 not affected. The processes queue every message (flaskspark.core.notify.Notifier); this service takes them, highest
@@ -38,19 +40,26 @@ class NotificationsService(AsyncService):
         entry = job.payload
         if not entry.get("title") or "message" not in entry:
             raise Skip("not a message")
-        channel = self.channels.get(entry.get("channel") or "")
-        if channel is None:
-            raise Skip(f"no channel {entry.get('channel')!r} configured")
+        name = entry.get("channel") or ""
+        if name.startswith(notify.USER_CHANNEL):
+            channel = await asyncio.to_thread(notify.resolve_user_channel, name)
+            if channel is None:
+                raise Skip(f"channel {name!r} is gone, switched off or not available")
+        else:
+            channel = self.channels.get(name)
+            if channel is None:
+                raise Skip(f"no channel {name!r} configured")
         title = notify.late_title(entry)
         try:
             await asyncio.to_thread(channel.deliver, entry, title)
         except notify.Undeliverable as exc:
-            log.error("%s refused %r: %s (dropped)", channel.kind, entry["title"], exc)
+            log.error("%s refused %r: %s (dropped)", name, entry["title"], exc)
             raise Skip(str(exc)) from exc
-        log.info("sent%s (%s): %s", " late" if title != entry["title"] else "", channel.kind, entry["title"])
+        log.info("sent%s (%s): %s", " late" if title != entry["title"] else "", name, entry["title"])
 
     def details(self) -> dict:
-        return {**self.worker.stats, "channels": sorted(self.channels), "ok": bool(self.channels)}
+        # the users' own channels (subscriptions) are read per message: the service is fine without global ones
+        return {**self.worker.stats, "channels": sorted(self.channels), "user_channels": True, "ok": True}
 
     @classmethod
     async def create(cls, nc) -> NotificationsService:
@@ -58,8 +67,9 @@ class NotificationsService(AsyncService):
 
     async def start(self) -> None:
         if not self.channels:
-            log.warning("no notification channel configured (e.g. NTFY_URL and NTFY_TOPIC): messages wait in the queue")
-            return
+            # the users' own channels still work; messages for a global channel are skipped
+            log.warning("no global notification channel configured (e.g. NTFY_URL and NTFY_TOPIC): only the users' "
+                        "own channels are served")
         await self.worker.start()
         self.tasks = [asyncio.create_task(self.worker.run())]
 

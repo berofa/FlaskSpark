@@ -1,0 +1,580 @@
+"""Who gets which event, when and over which channel: every user decides for themselves («Profile › Notifications»).
+Without a rule a user gets nothing; the events stay in the event log either way. LOG events never notify.
+
+- Channels (core_notify_channels): a user's own ways to be reached, of a kind (flaskspark.core.eventlog.channels:
+  ntfy, mail, toast, or one a module registered); the secret field encrypted.
+- Rules (core_notify_rules): a base rule per severity (critical, warning, info; at most one each) and exceptions (a
+  source, a type or a subject that contains a text, optionally a severity too). For an event the most specific
+  matching exception wins (most conditions, then the oldest), else the base rule of its severity, else nothing. A rule
+  names the channels (none: explicitly no notification), the weekdays and a time window (local time; over midnight
+  when the end comes before the start: the part after midnight belongs to the day before), whether the «resolved»
+  message goes out too, and a throttle (minutes: the same problem again within it is not sent again; a higher
+  severity always is).
+- Who may get an event: only users who may see it, i.e. whose role may use its area (admins: everything; an event
+  without an area: admins only), read outside a request too (user_areas()).
+- Sent (core_notify_sent): what went to whom, for the throttle and so «resolved» goes only to users who got the
+  problem. Rows older than SENT_DAYS go.
+
+    for user_id, channel, rule in subscriptions.deliveries(event): ...     # flaskspark.core.notify.Notifier does it
+
+Every function takes the user's id and touches only that user's rows (NotFound otherwise).
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import time
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from .. import db
+from ..module import N_
+from . import channels as channel_kinds
+from .channels import UserChannel
+from .model import CRITICAL, INFO, LOG, RANK, WARNING, Event, EventError
+
+log = logging.getLogger(__name__)
+
+BASE_SEVERITIES = (CRITICAL, WARNING, INFO)
+ALL_DAYS = tuple(range(7))  # 0 = Monday ... 6 = Sunday
+PROBLEM, RESOLVED_KIND = "problem", "resolved"
+SENT_DAYS = 30  # rows of core_notify_sent are kept this long
+MAX_THROTTLE = 7 * 24 * 60  # minutes
+PRUNE_EVERY = 3600.0
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+_last_prune = 0.0
+
+
+class SubscriptionError(EventError):
+    """A channel or rule that can't be stored; template and params: the English source text for gettext."""
+
+    def __init__(self, template: str, **params):
+        self.template, self.params = template, params
+        super().__init__(template % params if params else template)
+
+
+class NotFound(SubscriptionError):
+    """No such channel or rule of this user."""
+
+
+@dataclass(frozen=True)
+class Rule:
+    id: int
+    user_id: int
+    severity: str | None = None
+    source: str | None = None
+    type: str | None = None
+    subject: str | None = None
+    channels: tuple[int, ...] = ()
+    days: tuple[int, ...] = ALL_DAYS
+    start: str | None = None
+    end: str | None = None
+    resolved: bool = False
+    throttle_minutes: int = 0
+    enabled: bool = True
+    created: float = field(default_factory=time.time)
+
+    @property
+    def is_base(self) -> bool:
+        """A base rule: a severity, no other condition."""
+        return not (self.source or self.type or self.subject)
+
+    @property
+    def specificity(self) -> int:
+        return sum(1 for c in (self.severity, self.source, self.type, self.subject) if c)
+
+    def matches(self, event: Event) -> bool:
+        if self.severity and self.severity != event.severity:
+            return False
+        if self.source and self.source != event.source:
+            return False
+        if self.type and self.type != event.type:
+            return False
+        return not self.subject or self.subject.lower() in (event.subject or "").lower()
+
+
+def _session(url: str | None = None):
+    return db.for_module(db.CORE, url).session()
+
+
+def _channel(row) -> UserChannel:
+    return UserChannel(id=row.id, user_id=row.user_id, kind=row.kind, name=row.name, settings=dict(row.settings or {}),
+                       enabled=bool(row.enabled), tested=row.tested, test_error=row.test_error, secret_enc=row.secret)
+
+
+def _rule(row) -> Rule:
+    return Rule(id=row.id, user_id=row.user_id, severity=row.severity, source=row.source, type=row.type,
+                subject=row.subject, channels=tuple(int(c) for c in (row.channels or [])),
+                days=tuple(int(d) for d in (row.days if row.days is not None else ALL_DAYS)), start=row.start,
+                end=row.end, resolved=bool(row.resolved), throttle_minutes=int(row.throttle_minutes or 0),
+                enabled=bool(row.enabled), created=row.created)
+
+
+def _box():
+    from .. import secrets
+
+    return secrets.for_module(channel_kinds.SECRET_NAME)
+
+
+# --- channels ---------------------------------------------------------------------------------------------------------
+def channels_of(user_id: int, url: str | None = None) -> list[UserChannel]:
+    from ..models import NotifyChannel
+
+    with _session(url) as s:
+        rows = s.scalars(db.select(NotifyChannel).where(NotifyChannel.user_id == user_id).order_by(NotifyChannel.id))
+        return [_channel(r) for r in rows]
+
+
+def _own_channel(s, user_id: int, channel_id):
+    from ..models import NotifyChannel
+
+    try:
+        row = s.get(NotifyChannel, int(channel_id))
+    except (TypeError, ValueError):
+        row = None
+    if row is None or row.user_id != user_id:
+        raise NotFound(N_("Unknown channel."))
+    return row
+
+
+def get_channel(user_id: int, channel_id: int, url: str | None = None) -> UserChannel:
+    with _session(url) as s:
+        return _channel(_own_channel(s, user_id, channel_id))
+
+
+def load_channel(channel_id: int, url: str | None = None) -> UserChannel | None:
+    """Any user's channel by its id (the notifications service), None when it is gone."""
+    from ..models import NotifyChannel
+
+    with _session(url) as s:
+        row = s.get(NotifyChannel, int(channel_id))
+        return _channel(row) if row is not None else None
+
+
+def _name(name, kind) -> str:
+    text = str(name or "").strip() or kind.label
+    if len(text) > 100:
+        raise SubscriptionError(N_("The name is too long."))
+    return text
+
+
+def _kind(key: str, cfg=None):
+    kind = channel_kinds.get(key or "")
+    if kind is None or not kind.usable(cfg):
+        raise SubscriptionError(N_("This kind of channel is not available."))
+    return kind
+
+
+def _clean(kind, data: dict, previous: dict | None = None):
+    try:
+        return kind.clean(data or {}, previous)
+    except channel_kinds.ChannelError as exc:
+        raise SubscriptionError(exc.template, **exc.params) from exc
+
+
+def add_channel(user_id: int, kind: str, name: str = "", settings: dict | None = None, cfg=None,
+                url: str | None = None) -> UserChannel:
+    """A new channel of the user (its fields checked, the secret encrypted)."""
+    from ..models import NotifyChannel
+
+    found = _kind(kind, cfg)
+    clean, secret = _clean(found, settings or {})
+    with _session(url) as s:
+        row = NotifyChannel(user_id=user_id, kind=found.key, name=_name(name, found), settings=clean,
+                            secret=_box().encrypt(secret) if secret else None, enabled=True, created=time.time())
+        s.add(row)
+        s.flush()
+        return _channel(row)
+
+
+def update_channel(user_id: int, channel_id: int, name: str | None = None, settings: dict | None = None,
+                   enabled: bool | None = None, url: str | None = None) -> UserChannel:
+    """Change a channel: name, settings (an empty secret keeps the stored one), switched on or off."""
+    with _session(url) as s:
+        row = _own_channel(s, user_id, channel_id)
+        kind = channel_kinds.get(row.kind)
+        if name is not None:
+            row.name = _name(name, kind) if kind else str(name).strip()[:100] or row.name
+        if settings is not None:
+            if kind is None:
+                raise SubscriptionError(N_("This kind of channel is not available."))
+            clean, secret = _clean(kind, settings, row.settings)
+            row.settings = clean
+            if secret:
+                row.secret = _box().encrypt(secret)
+            row.tested, row.test_error = None, None
+        if enabled is not None:
+            row.enabled = bool(enabled)
+        s.flush()
+        return _channel(row)
+
+
+def delete_channel(user_id: int, channel_id: int, url: str | None = None) -> None:
+    """Remove a channel; the rules no longer name it."""
+    from ..models import NotifyRule
+
+    with _session(url) as s:
+        row = _own_channel(s, user_id, channel_id)
+        gone = row.id
+        s.delete(row)
+        for rule in s.scalars(db.select(NotifyRule).where(NotifyRule.user_id == user_id)):
+            if gone in (rule.channels or []):
+                rule.channels = [c for c in rule.channels if c != gone]
+
+
+def record_test(channel_id: int, error: str | None, url: str | None = None) -> None:
+    from ..models import NotifyChannel
+
+    with _session(url) as s:
+        row = s.get(NotifyChannel, channel_id)
+        if row is not None:
+            row.tested, row.test_error = time.time(), (error[:500] if error else None)
+
+
+def build(channel: UserChannel, cfg=None):
+    """The NotificationChannel of a stored channel; None when its kind is unknown or not available now."""
+    kind = channel_kinds.get(channel.kind)
+    if kind is None or not kind.usable(cfg):
+        return None
+    return kind.build(channel)
+
+
+def send_test(user_id: int, channel_id: int, cfg=None, locale: str | None = None, url: str | None = None) -> str | None:
+    """Send a short test message over the channel now (not queued); keeps the result. None when it went out, else
+    the error (a text)."""
+    from .. import i18n, notify
+
+    channel = get_channel(user_id, channel_id, url)
+    built = build(channel, cfg)
+    if built is None:
+        error = i18n.gettext(N_("This kind of channel is not available."), locale=locale)
+    else:
+        entry = {"ts": time.time(), "title": i18n.gettext(N_("Test message"), locale=locale),
+                 "message": i18n.gettext(N_("This channel works: the notifications of the event log reach you here."),
+                                         locale=locale),
+                 "priority": notify.DEFAULT, "tags": ["white_check_mark"], "click": "", "severity": INFO}
+        try:
+            built.deliver(entry)
+            error = None
+        except Exception as exc:  # noqa: BLE001 - the error is the answer
+            error = str(exc) or type(exc).__name__
+    record_test(channel.id, error, url)
+    return error
+
+
+# --- rules ------------------------------------------------------------------------------------------------------------
+def rules_of(user_id: int, url: str | None = None) -> list[Rule]:
+    from ..models import NotifyRule
+
+    with _session(url) as s:
+        rows = s.scalars(db.select(NotifyRule).where(NotifyRule.user_id == user_id).order_by(NotifyRule.id))
+        return [_rule(r) for r in rows]
+
+
+def _own_rule(s, user_id: int, rule_id):
+    from ..models import NotifyRule
+
+    try:
+        row = s.get(NotifyRule, int(rule_id))
+    except (TypeError, ValueError):
+        row = None
+    if row is None or row.user_id != user_id:
+        raise NotFound(N_("Unknown rule."))
+    return row
+
+
+def _text(value, size: int) -> str | None:
+    text = str(value or "").strip()
+    if len(text) > size:
+        raise SubscriptionError(N_("A condition is too long."))
+    return text or None
+
+
+def _ints(value) -> list[int]:
+    if value is None or value == "":
+        return []
+    if not isinstance(value, list | tuple):
+        value = [value]
+    try:
+        return [int(v) for v in value if str(v).strip() != ""]
+    except (TypeError, ValueError):
+        raise SubscriptionError(N_("Not a valid list of numbers.")) from None
+
+
+def _clock(value) -> str | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    if len(text) == 4 and text[1] == ":":
+        text = "0" + text
+    if not TIME_RE.match(text[:5]):
+        raise SubscriptionError(N_("Times are written as HH:MM."))
+    return text[:5]
+
+
+def _flag(value) -> bool:
+    return value in (True, 1) or str(value).lower() in ("1", "true", "on", "yes")
+
+
+def clean_rule(s, user_id: int, data: dict, rule_id: int | None = None) -> dict:
+    """The columns of a rule from a form's data, checked."""
+    from ..models import NotifyChannel, NotifyRule
+
+    severity = _text(data.get("severity"), 16)
+    if severity is not None and severity not in BASE_SEVERITIES:
+        raise SubscriptionError(N_("Unknown severity."))
+    source, type_ = _text(data.get("source"), 64), _text(data.get("type"), 64)
+    subject = _text(data.get("subject"), 200)
+    if not (severity or source or type_ or subject):
+        raise SubscriptionError(N_("A rule needs a severity or a condition."))
+    if not (source or type_ or subject):  # a base rule: one per severity
+        query = db.select(NotifyRule).where(NotifyRule.user_id == user_id, NotifyRule.severity == severity,
+                                            NotifyRule.source.is_(None), NotifyRule.type.is_(None),
+                                            NotifyRule.subject.is_(None))
+        if rule_id is not None:
+            query = query.where(NotifyRule.id != rule_id)
+        if s.scalars(query).first() is not None:
+            raise SubscriptionError(N_("There is a rule for this severity already."))
+    ids = sorted(set(_ints(data.get("channels"))))
+    if ids:
+        own = set(s.scalars(db.select(NotifyChannel.id).where(NotifyChannel.user_id == user_id,
+                                                              NotifyChannel.id.in_(ids))))
+        if own != set(ids):
+            raise NotFound(N_("Unknown channel."))
+    days = sorted(set(_ints(data["days"]))) if "days" in data else list(ALL_DAYS)
+    if not days:
+        raise SubscriptionError(N_("Choose at least one weekday."))
+    if any(d not in ALL_DAYS for d in days):
+        raise SubscriptionError(N_("Unknown weekday."))
+    start, end = _clock(data.get("start")), _clock(data.get("end"))
+    if (start is None) != (end is None):
+        raise SubscriptionError(N_("A time window needs a start and an end."))
+    try:
+        throttle = int(data.get("throttle_minutes") or 0)
+    except (TypeError, ValueError):
+        raise SubscriptionError(N_("The pause must be a whole number of minutes.")) from None
+    if not 0 <= throttle <= MAX_THROTTLE:
+        raise SubscriptionError(N_("The pause must be between 0 and %(max)s minutes."), max=MAX_THROTTLE)
+    return {"severity": severity, "source": source, "type": type_, "subject": subject, "channels": ids, "days": days,
+            "start": start, "end": end, "resolved": _flag(data.get("resolved")), "throttle_minutes": throttle,
+            "enabled": _flag(data.get("enabled", True))}
+
+
+def save_rule(user_id: int, data: dict, rule_id: int | None = None, url: str | None = None) -> Rule:
+    """A new rule of the user, or a change of one of theirs (rule_id). data: severity, source, type, subject,
+    channels (ids of the user's channels), days, start, end, resolved, throttle_minutes, enabled."""
+    from ..models import NotifyRule
+
+    with _session(url) as s:
+        row = _own_rule(s, user_id, rule_id) if rule_id is not None else None
+        values = clean_rule(s, user_id, data, row.id if row is not None else None)
+        if row is None:
+            row = NotifyRule(user_id=user_id, created=time.time())
+            s.add(row)
+        for key, value in values.items():
+            setattr(row, key, value)
+        s.flush()
+        return _rule(row)
+
+
+def delete_rule(user_id: int, rule_id: int, url: str | None = None) -> None:
+    with _session(url) as s:
+        s.delete(_own_rule(s, user_id, rule_id))
+
+
+# --- matching ---------------------------------------------------------------------------------------------------------
+def match(event: Event, rules) -> Rule | None:
+    """The rule that decides for an event: the most specific enabled exception that matches it (most conditions,
+    then the lowest id), else the enabled base rule of its severity, else None. LOG events: None."""
+    if event.severity == LOG:
+        return None
+    exceptions = [r for r in rules if r.enabled and not r.is_base and r.matches(event)]
+    if exceptions:
+        return sorted(exceptions, key=lambda r: (-r.specificity, r.id))[0]
+    base = [r for r in rules if r.enabled and r.is_base and r.severity == event.severity]
+    return min(base, key=lambda r: r.id) if base else None
+
+
+def _minutes(text: str) -> int:
+    hours, minutes = text.split(":")
+    return int(hours) * 60 + int(minutes)
+
+
+def in_window(rule: Rule, when: datetime) -> bool:
+    """Is `when` (local time) within the rule's weekdays and time window? A window over midnight (end before start):
+    the part after midnight belongs to the day before. Start equal to end: the whole day."""
+    day = when.weekday()
+    if not rule.start or not rule.end:
+        return day in rule.days
+    start, end, now = _minutes(rule.start), _minutes(rule.end), when.hour * 60 + when.minute
+    if start == end:
+        return day in rule.days
+    if start < end:
+        return day in rule.days and start <= now < end
+    if now >= start:
+        return day in rule.days
+    return now < end and (day - 1) % 7 in rule.days
+
+
+# --- who may see what (outside a request too) ------------------------------------------------------------------------
+_USERS = db.table("user", db.column("id"), db.column("role_id"), db.column("admin"))
+_ROLES = db.table("roles", db.column("id"), db.column("name"), db.column("is_admin"))
+
+
+def _has_admin_flag(s) -> bool:
+    """FlaskSpark's users have the admin flag only with the OAuth sign-in."""
+    return "admin" in db.column_names(s, "user")
+
+
+def user_areas(user_id: int, cfg=None, url: str | None = None) -> frozenset[str] | None:
+    """The areas a user's role may use: None = everything (an admin role or the user's admin flag), else the keys
+    (the matrix core_role_area, a missing cell as the area's defaults). A user that is gone (or no sign-in): none."""
+    from .. import config, modules
+    from ..models import RoleArea
+    from ..web.access import areas
+
+    cfg = cfg if cfg is not None else config.load()
+    with _session(url) as s:
+        if not (db.has_table(s, "user") and db.has_table(s, "roles")):
+            return frozenset()
+        user = s.execute(db.select(_USERS.c.id, _USERS.c.role_id).where(_USERS.c.id == user_id)).first()
+        if user is None:
+            return frozenset()
+        if _has_admin_flag(s) and s.execute(db.select(_USERS.c.admin).where(_USERS.c.id == user_id)).scalar():
+            return None
+        role = None
+        if user.role_id is not None:
+            role = s.execute(db.select(_ROLES.c.id, _ROLES.c.name, _ROLES.c.is_admin)
+                             .where(_ROLES.c.id == user.role_id)).first()
+        if role is None:
+            return frozenset()
+        if role.is_admin:
+            return None
+        cells = {r.area: bool(r.allowed) for r in s.scalars(db.select(RoleArea).where(RoleArea.role_id == role.id))}
+    known = areas(modules.load(cfg))
+    return frozenset(k for k, a in known.items() if cells.get(k, role.name in a.defaults))
+
+
+def visible(event: Event, allowed: frozenset[str] | None) -> bool:
+    """May a user with these areas (user_areas()) see the event? Without an area: admins only."""
+    if allowed is None:
+        return True
+    return event.area is not None and event.area in allowed
+
+
+# --- sent: throttle and «resolved» -----------------------------------------------------------------------------------
+def throttle_key(event: Event) -> str:
+    return (event.key or f"{event.type}:{event.subject}")[:200]
+
+
+def _throttled(s, user_id: int, event: Event, minutes: int, now: float) -> bool:
+    """The same problem (source and throttle key) went to the user within `minutes` with the same or a higher
+    severity."""
+    from ..models import NotifySent
+
+    if minutes <= 0:
+        return False
+    rows = s.scalars(db.select(NotifySent).where(
+        NotifySent.user_id == user_id, NotifySent.source == event.source, NotifySent.throttle_key == throttle_key(event),
+        NotifySent.kind == PROBLEM, NotifySent.ts >= now - minutes * 60))
+    return any(RANK.get(r.severity, 0) >= RANK[event.severity] for r in rows)
+
+
+def _got_problem(s, user_id: int, event_id: str) -> bool:
+    from ..models import NotifySent
+
+    return s.scalars(db.select(NotifySent.id).where(NotifySent.user_id == user_id, NotifySent.event_id == event_id,
+                                                    NotifySent.kind == PROBLEM).limit(1)).first() is not None
+
+
+def record_sent(user_id: int, event: Event, resolved: bool = False, now: float | None = None,
+                url: str | None = None) -> None:
+    """The event went to the user (a problem, or its «resolved»)."""
+    from ..models import NotifySent
+
+    with _session(url) as s:
+        s.add(NotifySent(user_id=user_id, event_id=event.id, source=event.source, throttle_key=throttle_key(event),
+                         kind=RESOLVED_KIND if resolved else PROBLEM, severity=event.severity, ts=now or time.time()))
+    _maybe_prune(url)
+
+
+def prune_sent(now: float | None = None, url: str | None = None) -> int:
+    from ..models import NotifySent
+
+    with _session(url) as s:
+        return s.execute(db.delete(NotifySent).where(
+            NotifySent.ts < (now or time.time()) - SENT_DAYS * 86400)).rowcount or 0
+
+
+def _maybe_prune(url) -> None:
+    global _last_prune
+    if time.time() - _last_prune < PRUNE_EVERY:
+        return
+    _last_prune = time.time()
+    try:
+        prune_sent(url=url)
+    except Exception as exc:  # noqa: BLE001 - pruning must never stop a message
+        log.warning("notifications sent: pruning failed: %s", exc)
+
+
+# --- who gets an event -----------------------------------------------------------------------------------------------
+def deliveries(event: Event, resolved: bool = False, now: float | None = None, cfg=None,
+               url: str | None = None) -> list[tuple[int, UserChannel, Rule]]:
+    """(user id, channel, rule) for every channel an event goes to now: users whose rule matches it (match()), who
+    may see it (its area), within the rule's window (outside: not sent), not throttled; resolved: only with the
+    rule's «resolved» and when the user got the problem. Only enabled channels of a kind available now."""
+    from ..models import NotifyChannel, NotifyRule
+
+    if event.severity == LOG:
+        return []
+    if cfg is None:
+        from .. import config
+
+        cfg = config.load()
+    now = now or time.time()
+    when = datetime.fromtimestamp(now)
+    usable: dict[str, bool] = {}
+    out = []
+    with _session(url) as s:
+        by_user: dict[int, list[Rule]] = defaultdict(list)
+        for row in s.scalars(db.select(NotifyRule).where(NotifyRule.enabled.is_(True))):
+            by_user[row.user_id].append(_rule(row))
+        for user_id, rules in sorted(by_user.items()):
+            rule = match(event, rules)
+            if rule is None or not rule.channels or not in_window(rule, when):
+                continue
+            if not visible(event, user_areas(user_id, cfg, url)):
+                continue
+            if resolved:
+                if not rule.resolved or not _got_problem(s, user_id, event.id):
+                    continue
+            elif _throttled(s, user_id, event, rule.throttle_minutes, now):
+                continue
+            rows = s.scalars(db.select(NotifyChannel).where(NotifyChannel.user_id == user_id,
+                                                            NotifyChannel.id.in_(rule.channels),
+                                                            NotifyChannel.enabled.is_(True))
+                             .order_by(NotifyChannel.id))
+            for row in rows:
+                kind = channel_kinds.get(row.kind)
+                if kind is None:
+                    continue
+                if row.kind not in usable:
+                    usable[row.kind] = kind.usable(cfg)
+                if usable[row.kind]:
+                    out.append((user_id, _channel(row), rule))
+    return out
+
+
+def window_text(rule: Rule) -> str:
+    """The rule's window for people, e.g. "22:00–06:00"; "" when always."""
+    return f"{rule.start}–{rule.end}" if rule.start and rule.end else ""
+
+
+__all__ = [
+    "ALL_DAYS", "BASE_SEVERITIES", "NotFound", "Rule", "SubscriptionError", "UserChannel", "add_channel", "build",
+    "channels_of", "delete_channel", "delete_rule", "deliveries", "get_channel", "in_window", "load_channel", "match",
+    "prune_sent", "record_sent", "record_test", "rules_of", "save_rule", "send_test", "throttle_key", "update_channel",
+    "user_areas", "visible", "window_text",
+]

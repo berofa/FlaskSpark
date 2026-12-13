@@ -312,9 +312,12 @@ def test_the_profile_offers_the_types_the_modules_use(sso, clean_accounts):
     assert data["types"][0]["modules"] == ["Demo"] and data["types"][0]["fields"][0]["key"] == "host"
     assert data["accounts"] == [] and data["user"] == "user.demo"
     assert [p["key"] for p in data["providers"]] == ["custom"]
-    # a guest may not use the demo module: nothing to offer, no profile
+    # a guest may not use the demo module: nothing to offer; the profile has the notifications only
     guest = client_for(sso, "guest")
-    assert guest.get("/api/accounts").status_code == 404 and guest.get("/profile").status_code == 404
+    assert guest.get("/api/accounts").status_code == 404
+    page = guest.get("/profile")
+    assert page.status_code == 200 and b"<ui-user-accounts" not in page.data
+    assert b"data-profile-notifications" in page.data
 
 
 def test_the_profile_shows_the_modules_sections_without_accounts(sso, monkeypatch):

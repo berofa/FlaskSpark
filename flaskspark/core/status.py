@@ -469,7 +469,7 @@ class NotificationsTile(StatusTile):
         from . import notify
 
         beat = ctx.beat(self.SERVICE)
-        if beat is not None and not beat.get("channels"):
+        if beat is not None and not beat.get("channels") and not beat.get("user_channels"):
             problem(t, _("Channels"), _("none configured"))
         if not ctx.nats_ok():
             return

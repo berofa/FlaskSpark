@@ -145,11 +145,12 @@ def declared(cfg, module: str, app: bool = False) -> tuple[str, ...]:
 
 def used_types(cfg, app: bool = False) -> dict[str, list]:
     """The types the loaded modules name: key -> [their manifests] (only known types, in the order of the modules).
-    app: those they read as accounts of the application (APP_ACCOUNT_TYPES)."""
+    app: those they read as accounts of the application (APP_ACCOUNT_TYPES; the core's too: "smtp", the mail
+    channels of the event log's subscriptions)."""
     from .. import modules
 
     out: dict[str, list] = {}
-    for manifest in modules.load(cfg)[1:]:
+    for manifest in modules.load(cfg)[0 if app else 1:]:
         for key in _named(manifest, app):
             if key in _types:
                 out.setdefault(key, []).append(manifest)

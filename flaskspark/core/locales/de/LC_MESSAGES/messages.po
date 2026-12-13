@@ -42,6 +42,10 @@ msgid "%(label)s is missing."
 msgstr "%(label)s fehlt."
 
 #, python-format
+msgid "%(label)s is not a valid e-mail address."
+msgstr "%(label)s ist keine gültige E-Mail-Adresse."
+
+#, python-format
 msgid "%(label)s is not a valid server name."
 msgstr "%(label)s ist kein gültiger Servername."
 
@@ -64,6 +68,10 @@ msgstr "%(label)s muss eine Adresse sein, die mit https:// (oder http://) beginn
 #, python-format
 msgid "%(label)s must be between %(min)s and %(max)s."
 msgstr "%(label)s muss zwischen %(min)s und %(max)s liegen."
+
+#, python-format
+msgid "%(label)s must start with http:// or https://."
+msgstr "%(label)s muss mit http:// oder https:// beginnen."
 
 #, python-format
 msgid "%(label)s: %(count)s instances"
@@ -122,6 +130,10 @@ msgid "%(provider)s does not offer %(type)s."
 msgstr "%(provider)s bietet %(type)s nicht an."
 
 #, python-format
+msgid "%(source)s (every type)"
+msgstr "%(source)s (jeder Typ)"
+
+#, python-format
 msgid "%(streams)s streams, %(size)s MiB"
 msgstr "%(streams)s Streams, %(size)s MiB"
 
@@ -163,8 +175,17 @@ msgstr "1 Zeile"
 msgid "1 warning"
 msgstr "1 Warnung"
 
+msgid "A condition is too long."
+msgstr "Eine Bedingung ist zu lang."
+
 msgid "A dashboard needs its area, like any other page; each module's section asks for its own."
 msgstr "Ein Dashboard braucht seinen Bereich wie jede andere Seite; jeder Abschnitt eines Moduls fragt nach seinem eigenen."
+
+msgid "A rule needs a severity or a condition."
+msgstr "Eine Regel braucht einen Schweregrad oder eine Bedingung."
+
+msgid "A time window needs a start and an end."
+msgstr "Ein Zeitfenster braucht einen Anfang und ein Ende."
 
 msgid "Access"
 msgstr "Zugriff"
@@ -174,6 +195,9 @@ msgstr "Zugriff auf einen Bereich, den es nicht mehr gibt"
 
 msgid "Access token"
 msgstr "Access Token"
+
+msgid "Access token (optional)"
+msgstr "Zugangstoken (optional)"
 
 msgid "Account"
 msgstr "Konto"
@@ -205,11 +229,20 @@ msgstr "Konten gibt es nur mit Anmeldung."
 msgid "Action not possible"
 msgstr "Aktion nicht möglich"
 
+msgid "Add"
+msgstr "Hinzufügen"
+
+msgid "Add a channel"
+msgstr "Kanal hinzufügen"
+
 msgid "Add a column"
 msgstr "Spalte einfügen"
 
 msgid "Add a row"
 msgstr "Zeile einfügen"
+
+msgid "Add an exception"
+msgstr "Ausnahme hinzufügen"
 
 msgid "Address"
 msgstr "Adresse"
@@ -223,6 +256,9 @@ msgstr "Hinweisbox"
 msgid "All dashboards"
 msgstr "Alle Dashboards"
 
+msgid "Also when resolved"
+msgstr "Auch wenn behoben"
+
 msgid ""
 "An account is one sign-in (user name and password) with everything its server offers. The password is stored "
 "encrypted; the data stays on the servers. A new account is kept only if every chosen service signs in."
@@ -230,6 +266,12 @@ msgstr ""
 "Ein Konto ist eine Anmeldung (Benutzername und Passwort) mit allem, was sein Server anbietet. Das Passwort wird "
 "verschlüsselt gespeichert; die Daten bleiben auf den Servern. Ein neues Konto bleibt nur, wenn sich jeder gewählte "
 "Dienst anmelden kann."
+
+msgid "An exception needs a type, a source or a subject."
+msgstr "Eine Ausnahme braucht einen Typ, eine Quelle oder einen Betreff."
+
+msgid "Any"
+msgstr "Alle"
 
 msgid "Area"
 msgstr "Bereich"
@@ -259,11 +301,17 @@ msgstr "Backup: %(files)s"
 msgid "Bold (Ctrl+B)"
 msgstr "Fett (Strg+B)"
 
+msgid "Both empty: all day. An end before the start reaches past midnight."
+msgstr "Beide leer: den ganzen Tag. Ein Ende vor dem Anfang reicht über Mitternacht."
+
 msgid "Browser default"
 msgstr "Browser-Standard"
 
 msgid "Bulleted list"
 msgstr "Aufzählung"
+
+msgid "By severity"
+msgstr "Nach Schweregrad"
 
 msgid "Calendars (CalDAV)"
 msgstr "Kalender (CalDAV)"
@@ -280,6 +328,18 @@ msgstr "Achtung"
 msgid "Changed here"
 msgstr "Hier geändert"
 
+msgid "Channel added."
+msgstr "Kanal hinzugefügt."
+
+msgid "Channel removed."
+msgstr "Kanal entfernt."
+
+msgid "Channel saved."
+msgstr "Kanal gespeichert."
+
+msgid "Channel switched on"
+msgstr "Kanal eingeschaltet"
+
 msgid "Channels"
 msgstr "Kanäle"
 
@@ -291,6 +351,9 @@ msgstr "Wähle mindestens einen Dienst des Kontos."
 
 msgid "Choose at least one service."
 msgstr "Wähle mindestens einen Dienst."
+
+msgid "Choose at least one weekday."
+msgstr "Wähle mindestens einen Wochentag."
 
 msgid "Clean up"
 msgstr "Aufräumen"
@@ -361,6 +424,9 @@ msgstr "Kontakte (CardDAV)"
 
 msgid "Core"
 msgstr "Kern"
+
+msgid "Critical"
+msgstr "Kritisch"
 
 msgid "Daily reload"
 msgstr "Tägliches Neuladen"
@@ -444,6 +510,9 @@ msgstr "Verschlüsselung"
 msgid "Error"
 msgstr "Fehler"
 
+msgid "Exceptions"
+msgstr "Ausnahmen"
+
 msgid "Failing"
 msgstr "Fehlerhaft"
 
@@ -466,8 +535,17 @@ msgstr "FlaskSparks Vermerk zum Modul (kommt es zurück, beginnt es von vorn)"
 msgid "Folder"
 msgstr "Ordner"
 
+msgid "For certain events: the most specific matching exception wins over the rule of the severity."
+msgstr "Für bestimmte Ereignisse: Die genaueste passende Ausnahme geht der Regel des Schweregrads vor."
+
 msgid "Formatting"
 msgstr "Formatierung"
+
+msgid "Fri"
+msgstr "Fr"
+
+msgid "From"
+msgstr "Von"
 
 msgid "From the sign-in"
 msgstr "Von der Anmeldung"
@@ -528,6 +606,12 @@ msgstr "Bild"
 msgid "Important"
 msgstr "Wichtig"
 
+msgid "In the application"
+msgstr "In der Anwendung"
+
+msgid "Info"
+msgstr "Info"
+
 msgid "Insert"
 msgstr "Einfügen"
 
@@ -577,6 +661,9 @@ msgstr "Letztes Backup"
 
 msgid "Last check"
 msgstr "Letzte Prüfung"
+
+msgid "Last test"
+msgstr "Letzter Test"
 
 msgid "Leave empty to keep it."
 msgstr "Leer lassen, um es zu behalten."
@@ -635,6 +722,9 @@ msgstr "Modul, das nicht mehr mitgeliefert wird"
 msgid "Modules"
 msgstr "Module"
 
+msgid "Mon"
+msgstr "Mo"
+
 msgid "More"
 msgstr "Mehr"
 
@@ -672,8 +762,17 @@ msgstr "Kein Zugriff"
 msgid "No account connected yet."
 msgstr "Noch kein Konto verbunden."
 
+msgid "No channel chosen: these events are not sent at all."
+msgstr "Kein Kanal gewählt: Diese Ereignisse werden gar nicht gesendet."
+
+msgid "No channel yet: add one above."
+msgstr "Noch kein Kanal: Füge oben einen hinzu."
+
 msgid "No dashboards."
 msgstr "Keine Dashboards."
+
+msgid "No exception."
+msgstr "Keine Ausnahme."
 
 msgid "No files."
 msgstr "Keine Dateien."
@@ -702,6 +801,9 @@ msgstr "Kein Modul verwendet Konten der App."
 msgid "No role to share this with."
 msgstr "Keine Rolle, mit der sich das teilen lässt."
 
+msgid "No rule"
+msgstr "Keine Regel"
+
 msgid "No settings."
 msgstr "Keine Einstellungen."
 
@@ -722,6 +824,9 @@ msgstr "Keine (unverschlüsselt)"
 
 msgid "Normal text"
 msgstr "Normaler Text"
+
+msgid "Not a valid list of numbers."
+msgstr "Keine gültige Liste von Zahlen."
 
 msgid "Not found."
 msgstr "Nicht gefunden."
@@ -794,6 +899,9 @@ msgstr "Seiten für einen Bildschirm an der Wand: ohne Navigation und Buttons, s
 msgid "Password"
 msgstr "Passwort"
 
+msgid "Pause (minutes)"
+msgstr "Pause (Minuten)"
+
 msgid "Personal settings of a module that is gone"
 msgstr "Persönliche Einstellungen eines Moduls, das es nicht mehr gibt"
 
@@ -836,6 +944,13 @@ msgstr "Entfernen"
 msgid "Remove for good?"
 msgstr "Endgültig entfernen?"
 
+#, python-format
+msgid "Remove the channel %(name)s?"
+msgstr "Den Kanal %(name)s entfernen?"
+
+msgid "Remove this rule?"
+msgstr "Diese Regel entfernen?"
+
 msgid "Removed"
 msgstr "Entfernt"
 
@@ -865,6 +980,15 @@ msgstr "Router"
 msgid "Routes"
 msgstr "Routen"
 
+msgid "Rule removed."
+msgstr "Regel entfernt."
+
+msgid "Rule saved."
+msgstr "Regel gespeichert."
+
+msgid "Rule switched on"
+msgstr "Regel eingeschaltet"
+
 msgid "Run this action now?"
 msgstr "Diese Aktion jetzt ausführen?"
 
@@ -873,6 +997,9 @@ msgstr "SSL/TLS"
 
 msgid "STARTTLS"
 msgstr "STARTTLS"
+
+msgid "Sat"
+msgstr "Sa"
 
 msgid "Save"
 msgstr "Speichern"
@@ -897,8 +1024,14 @@ msgstr "Speichere…"
 msgid "Secure connection failed: %(error)s"
 msgstr "Sichere Verbindung fehlgeschlagen: %(error)s"
 
+msgid "Send test"
+msgstr "Test senden"
+
 msgid "Sending (SMTP)"
 msgstr "Senden (SMTP)"
+
+msgid "Server"
+msgstr "Server"
 
 msgid "Server (IMAP)"
 msgstr "Server (IMAP)"
@@ -922,6 +1055,9 @@ msgstr "Dienstverzeichnis nicht lesbar"
 msgid "Services"
 msgstr "Dienste"
 
+msgid "Set up notifications"
+msgstr "Benachrichtigungen einrichten"
+
 msgid "Setting no module defines"
 msgstr "Einstellung, die kein Modul mehr kennt"
 
@@ -934,6 +1070,9 @@ msgstr "Mehrere auf einmal möglich"
 #, python-brace-format
 msgid "Several at once, at most {size} each"
 msgstr "Mehrere auf einmal möglich, je höchstens {size}"
+
+msgid "Severity"
+msgstr "Schweregrad"
 
 msgid "Share"
 msgstr "Teilen"
@@ -1008,8 +1147,17 @@ msgstr "Status der Dienste"
 msgid "Storage not available"
 msgstr "Ablage nicht verfügbar"
 
+msgid "Stored; empty keeps it."
+msgstr "Gespeichert; leer lässt es unverändert."
+
 msgid "Strikethrough"
 msgstr "Durchgestrichen"
+
+msgid "Subject contains"
+msgstr "Betreff enthält"
+
+msgid "Sun"
+msgstr "So"
 
 msgid "Switch off"
 msgstr "Ausschalten"
@@ -1034,6 +1182,12 @@ msgstr "Inhaltsverzeichnis"
 
 msgid "Task list"
 msgstr "Aufgabenliste"
+
+msgid "Test message"
+msgstr "Testnachricht"
+
+msgid "Test message sent."
+msgstr "Testnachricht gesendet."
 
 msgid "Test the connection"
 msgstr "Verbindung testen"
@@ -1080,8 +1234,18 @@ msgstr "Die Datei ist zu gross."
 msgid "The file storage is not available. Please try again later."
 msgstr "Die Dateiablage ist nicht verfügbar. Bitte später nochmals versuchen."
 
+msgid "The name is too long."
+msgstr "Der Name ist zu lang."
+
 msgid "The order is not readable."
 msgstr "Die Reihenfolge ist nicht lesbar."
+
+msgid "The pause must be a whole number of minutes."
+msgstr "Die Pause muss eine ganze Zahl von Minuten sein."
+
+#, python-format
+msgid "The pause must be between 0 and %(max)s minutes."
+msgstr "Die Pause muss zwischen 0 und %(max)s Minuten liegen."
 
 msgid ""
 "The role comes from the sign-in (the identity provider's groups). An area or page without the right is invisible and "
@@ -1092,6 +1256,9 @@ msgstr ""
 
 msgid "The role of each user. Changes apply at once."
 msgstr "Die Rolle jedes Benutzers. Änderungen gelten sofort."
+
+msgid "The same problem again within this time is not sent again (a higher severity is)."
+msgstr "Dasselbe Problem wird innerhalb dieser Zeit nicht nochmals gesendet (ein höherer Schweregrad schon)."
 
 #, python-format
 msgid "The server answered %(status)s, not as a %(service)s server."
@@ -1122,6 +1289,10 @@ msgstr "Der Nachrichtenbus der Dienste antwortet nicht (%(error)s)."
 msgid "The shares are not readable."
 msgstr "Die Freigaben sind nicht lesbar."
 
+#, python-format
+msgid "The test message did not go out: %(error)s"
+msgstr "Die Testnachricht ging nicht hinaus: %(error)s"
+
 #, python-brace-format
 msgid "The user name is the one you signed in with: {user}."
 msgstr "Der Benutzername ist der, mit dem du dich angemeldet hast: {user}."
@@ -1131,6 +1302,9 @@ msgstr "Der Wert ist zu gross."
 
 msgid "The value must be an object."
 msgstr "Der Wert muss ein Objekt sein."
+
+msgid "There is a rule for this severity already."
+msgstr "Für diesen Schweregrad gibt es schon eine Regel."
 
 #, python-format
 msgid "There is an account «%(name)s» already."
@@ -1143,8 +1317,14 @@ msgstr ""
 "Diese Konten gehören der App, nicht einer Person: Die Dienste der Module verwenden sie für alle. Nur Admins sehen und"
 " ändern sie."
 
+msgid "This channel works: the notifications of the event log reach you here."
+msgstr "Dieser Kanal funktioniert: Die Benachrichtigungen des Ereignisprotokolls erreichen dich hier."
+
 msgid "This deletes:"
 msgstr "Das wird gelöscht:"
+
+msgid "This kind of channel is not available."
+msgstr "Diese Art von Kanal ist nicht verfügbar."
 
 #, python-format
 msgid "This link does not work (any more): %(reason)s"
@@ -1156,14 +1336,32 @@ msgstr "Dieser Anbieter ist nur für persönliche Konten."
 msgid "This type of account is not available to you."
 msgstr "Diese Art von Konto steht dir nicht zur Verfügung."
 
+msgid "Thu"
+msgstr "Do"
+
+msgid "Times are written as HH:MM."
+msgstr "Zeiten werden als HH:MM geschrieben."
+
 msgid "Tip"
 msgstr "Tipp"
 
 msgid "Title"
 msgstr "Titel"
 
+msgid "Topic"
+msgstr "Thema"
+
+msgid "Tue"
+msgstr "Di"
+
+msgid "Type of event"
+msgstr "Art des Ereignisses"
+
 msgid "Unknown action."
 msgstr "Unbekannte Aktion."
+
+msgid "Unknown channel."
+msgstr "Unbekannter Kanal."
 
 msgid "Unknown kind of item to share."
 msgstr "Unbekannte Art zum Teilen."
@@ -1186,15 +1384,27 @@ msgstr "Unbekannte Rolle oder unbekannter Bereich."
 msgid "Unknown role."
 msgstr "Unbekannte Rolle."
 
+msgid "Unknown rule."
+msgstr "Unbekannte Regel."
+
 #, python-format
 msgid "Unknown setting: %(path)s"
 msgstr "Unbekannte Einstellung: %(path)s"
+
+msgid "Unknown severity."
+msgstr "Unbekannter Schweregrad."
 
 msgid "Unknown type of account."
 msgstr "Unbekannte Art von Konto."
 
 msgid "Unknown user."
 msgstr "Unbekannter Benutzer."
+
+msgid "Unknown weekday."
+msgstr "Unbekannter Wochentag."
+
+msgid "Until"
+msgstr "Bis"
 
 #, python-brace-format
 msgid "Upload failed ({status})."
@@ -1238,6 +1448,9 @@ msgstr "Warnung"
 msgid "Web"
 msgstr "Web"
 
+msgid "Wed"
+msgstr "Mi"
+
 msgid "What"
 msgstr "Was"
 
@@ -1248,8 +1461,24 @@ msgstr ""
 "Was Module hinterlassen haben, die die Anwendung nicht mehr mitliefert, und Einstellungen, die nichts mehr braucht. "
 "FlaskSpark entfernt sie nie von selbst; was du hier entfernst, wird vorher gesichert."
 
+msgid "What reaches you per severity, unless an exception below says otherwise."
+msgstr "Was dich pro Schweregrad erreicht, sofern eine Ausnahme unten nichts anderes sagt."
+
+msgid "When"
+msgstr "Wann"
+
 msgid "When a share ends, who had joined sees a notice once."
 msgstr "Endet eine Freigabe, sieht einmal einen Hinweis, wer dabei war."
+
+msgid ""
+"Which events of the event log reach you, when and over which of your channels. Without a rule you get no "
+"notification; the events are always in the event log."
+msgstr ""
+"Welche Ereignisse des Ereignisprotokolls dich wann und über welche deiner Kanäle erreichen. Ohne Regel erhältst du "
+"keine Benachrichtigung; die Ereignisse stehen immer im Ereignisprotokoll."
+
+msgid "Which events reach you, when and over which channels (ntfy, e-mail, in the application)."
+msgstr "Welche Ereignisse dich wann und über welche Kanäle erreichen (ntfy, E-Mail, in der Anwendung)."
 
 msgid "Which role may use which area. Changes apply at once."
 msgstr "Welche Rolle welchen Bereich nutzen darf. Änderungen gelten sofort."
@@ -1261,8 +1490,14 @@ msgstr "Du bist nicht mehr bei «%(name)s» (geteilt von %(owner)s) dabei."
 msgid "You can't change your own role."
 msgstr "Deine eigene Rolle kannst du nicht ändern."
 
+msgid "You have no channel yet."
+msgstr "Du hast noch keinen Kanal."
+
 msgid "You may not use this page."
 msgstr "Du darfst diese Seite nicht nutzen."
+
+msgid "Your channels"
+msgstr "Deine Kanäle"
 
 msgid "Your role does not give you access to any part of this application yet."
 msgstr "Deine Rolle gibt dir noch keinen Zugriff auf einen Teil dieser Anwendung."
@@ -1306,6 +1541,9 @@ msgstr "Verzeichnis %(path)s mit allem darin (%(size)s)"
 msgid "empty"
 msgstr "leer"
 
+msgid "failed"
+msgstr "fehlgeschlagen"
+
 msgid "invited"
 msgstr "eingeladen"
 
@@ -1346,6 +1584,9 @@ msgstr "nie"
 msgid "no backup yet"
 msgstr "noch kein Backup"
 
+msgid "no channel"
+msgstr "kein Kanal"
+
 msgid "no findings"
 msgstr "keine Befunde"
 
@@ -1363,6 +1604,12 @@ msgstr "prüft nicht mehr (zuletzt vor %(age)s)"
 msgid "no longer delivered: %(name)s — its tables are kept"
 msgstr "nicht mehr mitgeliefert: %(name)s – seine Tabellen bleiben erhalten"
 
+msgid "no notification"
+msgstr "keine Benachrichtigung"
+
+msgid "no rule (no notification)"
+msgstr "keine Regel (keine Benachrichtigung)"
+
 msgid "no tables left"
 msgstr "keine Tabellen mehr"
 
@@ -1378,6 +1625,9 @@ msgstr "keines seit %(age)s (%(host)s)"
 
 msgid "not answering"
 msgstr "antwortet nicht"
+
+msgid "not available"
+msgstr "nicht verfügbar"
 
 msgid "not available: no service directory, work queue or leadership"
 msgstr "nicht verfügbar: kein Dienstverzeichnis, keine Warteschlange, keine Leitung"
@@ -1408,6 +1658,9 @@ msgstr "nicht geprüft"
 
 msgid "nothing waiting"
 msgstr "nichts wartet"
+
+msgid "ntfy"
+msgstr "ntfy"
 
 msgid "off"
 msgstr "aus"
@@ -1453,6 +1706,10 @@ msgstr "Standby"
 msgid "stored setting %(path)s"
 msgstr "gespeicherte Einstellung %(path)s"
 
+#, python-format
+msgid "subject contains «%(text)s»"
+msgstr "Betreff enthält «%(text)s»"
+
 msgid "switched off"
 msgstr "ausgeschaltet"
 
@@ -1476,6 +1733,9 @@ msgstr "unbekannt"
 
 msgid "waiting"
 msgstr "wartet"
+
+msgid "works"
+msgstr "funktioniert"
 
 msgid "write"
 msgstr "schreiben"

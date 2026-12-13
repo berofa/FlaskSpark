@@ -39,6 +39,10 @@ msgid "%(label)s is missing."
 msgstr ""
 
 #, python-format
+msgid "%(label)s is not a valid e-mail address."
+msgstr ""
+
+#, python-format
 msgid "%(label)s is not a valid server name."
 msgstr ""
 
@@ -60,6 +64,10 @@ msgstr ""
 
 #, python-format
 msgid "%(label)s must be between %(min)s and %(max)s."
+msgstr ""
+
+#, python-format
+msgid "%(label)s must start with http:// or https://."
 msgstr ""
 
 #, python-format
@@ -119,6 +127,10 @@ msgid "%(provider)s does not offer %(type)s."
 msgstr ""
 
 #, python-format
+msgid "%(source)s (every type)"
+msgstr ""
+
+#, python-format
 msgid "%(streams)s streams, %(size)s MiB"
 msgstr ""
 
@@ -158,7 +170,16 @@ msgstr ""
 msgid "1 warning"
 msgstr ""
 
+msgid "A condition is too long."
+msgstr ""
+
 msgid "A dashboard needs its area, like any other page; each module's section asks for its own."
+msgstr ""
+
+msgid "A rule needs a severity or a condition."
+msgstr ""
+
+msgid "A time window needs a start and an end."
 msgstr ""
 
 msgid "Access"
@@ -168,6 +189,9 @@ msgid "Access of an area that is gone"
 msgstr ""
 
 msgid "Access token"
+msgstr ""
+
+msgid "Access token (optional)"
 msgstr ""
 
 msgid "Account"
@@ -200,10 +224,19 @@ msgstr ""
 msgid "Action not possible"
 msgstr ""
 
+msgid "Add"
+msgstr ""
+
+msgid "Add a channel"
+msgstr ""
+
 msgid "Add a column"
 msgstr ""
 
 msgid "Add a row"
+msgstr ""
+
+msgid "Add an exception"
 msgstr ""
 
 msgid "Address"
@@ -218,9 +251,18 @@ msgstr ""
 msgid "All dashboards"
 msgstr ""
 
+msgid "Also when resolved"
+msgstr ""
+
 msgid ""
 "An account is one sign-in (user name and password) with everything its server offers. The password is stored "
 "encrypted; the data stays on the servers. A new account is kept only if every chosen service signs in."
+msgstr ""
+
+msgid "An exception needs a type, a source or a subject."
+msgstr ""
+
+msgid "Any"
 msgstr ""
 
 msgid "Area"
@@ -251,10 +293,16 @@ msgstr ""
 msgid "Bold (Ctrl+B)"
 msgstr ""
 
+msgid "Both empty: all day. An end before the start reaches past midnight."
+msgstr ""
+
 msgid "Browser default"
 msgstr ""
 
 msgid "Bulleted list"
+msgstr ""
+
+msgid "By severity"
 msgstr ""
 
 msgid "Calendars (CalDAV)"
@@ -272,6 +320,18 @@ msgstr ""
 msgid "Changed here"
 msgstr ""
 
+msgid "Channel added."
+msgstr ""
+
+msgid "Channel removed."
+msgstr ""
+
+msgid "Channel saved."
+msgstr ""
+
+msgid "Channel switched on"
+msgstr ""
+
 msgid "Channels"
 msgstr ""
 
@@ -282,6 +342,9 @@ msgid "Choose at least one service of the account."
 msgstr ""
 
 msgid "Choose at least one service."
+msgstr ""
+
+msgid "Choose at least one weekday."
 msgstr ""
 
 msgid "Clean up"
@@ -352,6 +415,9 @@ msgid "Contacts (CardDAV)"
 msgstr ""
 
 msgid "Core"
+msgstr ""
+
+msgid "Critical"
 msgstr ""
 
 msgid "Daily reload"
@@ -436,6 +502,9 @@ msgstr ""
 msgid "Error"
 msgstr ""
 
+msgid "Exceptions"
+msgstr ""
+
 msgid "Failing"
 msgstr ""
 
@@ -458,7 +527,16 @@ msgstr ""
 msgid "Folder"
 msgstr ""
 
+msgid "For certain events: the most specific matching exception wins over the rule of the severity."
+msgstr ""
+
 msgid "Formatting"
+msgstr ""
+
+msgid "Fri"
+msgstr ""
+
+msgid "From"
 msgstr ""
 
 msgid "From the sign-in"
@@ -520,6 +598,12 @@ msgstr ""
 msgid "Important"
 msgstr ""
 
+msgid "In the application"
+msgstr ""
+
+msgid "Info"
+msgstr ""
+
 msgid "Insert"
 msgstr ""
 
@@ -566,6 +650,9 @@ msgid "Last backup"
 msgstr ""
 
 msgid "Last check"
+msgstr ""
+
+msgid "Last test"
 msgstr ""
 
 msgid "Leave empty to keep it."
@@ -625,6 +712,9 @@ msgstr ""
 msgid "Modules"
 msgstr ""
 
+msgid "Mon"
+msgstr ""
+
 msgid "More"
 msgstr ""
 
@@ -662,7 +752,16 @@ msgstr ""
 msgid "No account connected yet."
 msgstr ""
 
+msgid "No channel chosen: these events are not sent at all."
+msgstr ""
+
+msgid "No channel yet: add one above."
+msgstr ""
+
 msgid "No dashboards."
+msgstr ""
+
+msgid "No exception."
 msgstr ""
 
 msgid "No files."
@@ -690,6 +789,9 @@ msgstr ""
 msgid "No role to share this with."
 msgstr ""
 
+msgid "No rule"
+msgstr ""
+
 msgid "No settings."
 msgstr ""
 
@@ -709,6 +811,9 @@ msgid "None (unencrypted)"
 msgstr ""
 
 msgid "Normal text"
+msgstr ""
+
+msgid "Not a valid list of numbers."
 msgstr ""
 
 msgid "Not found."
@@ -782,6 +887,9 @@ msgstr ""
 msgid "Password"
 msgstr ""
 
+msgid "Pause (minutes)"
+msgstr ""
+
 msgid "Personal settings of a module that is gone"
 msgstr ""
 
@@ -824,6 +932,13 @@ msgstr ""
 msgid "Remove for good?"
 msgstr ""
 
+#, python-format
+msgid "Remove the channel %(name)s?"
+msgstr ""
+
+msgid "Remove this rule?"
+msgstr ""
+
 msgid "Removed"
 msgstr ""
 
@@ -853,6 +968,15 @@ msgstr ""
 msgid "Routes"
 msgstr ""
 
+msgid "Rule removed."
+msgstr ""
+
+msgid "Rule saved."
+msgstr ""
+
+msgid "Rule switched on"
+msgstr ""
+
 msgid "Run this action now?"
 msgstr ""
 
@@ -860,6 +984,9 @@ msgid "SSL/TLS"
 msgstr ""
 
 msgid "STARTTLS"
+msgstr ""
+
+msgid "Sat"
 msgstr ""
 
 msgid "Save"
@@ -885,7 +1012,13 @@ msgstr ""
 msgid "Secure connection failed: %(error)s"
 msgstr ""
 
+msgid "Send test"
+msgstr ""
+
 msgid "Sending (SMTP)"
+msgstr ""
+
+msgid "Server"
 msgstr ""
 
 msgid "Server (IMAP)"
@@ -910,6 +1043,9 @@ msgstr ""
 msgid "Services"
 msgstr ""
 
+msgid "Set up notifications"
+msgstr ""
+
 msgid "Setting no module defines"
 msgstr ""
 
@@ -921,6 +1057,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Several at once, at most {size} each"
+msgstr ""
+
+msgid "Severity"
 msgstr ""
 
 msgid "Share"
@@ -996,7 +1135,16 @@ msgstr ""
 msgid "Storage not available"
 msgstr ""
 
+msgid "Stored; empty keeps it."
+msgstr ""
+
 msgid "Strikethrough"
+msgstr ""
+
+msgid "Subject contains"
+msgstr ""
+
+msgid "Sun"
 msgstr ""
 
 msgid "Switch off"
@@ -1021,6 +1169,12 @@ msgid "Table of contents"
 msgstr ""
 
 msgid "Task list"
+msgstr ""
+
+msgid "Test message"
+msgstr ""
+
+msgid "Test message sent."
 msgstr ""
 
 msgid "Test the connection"
@@ -1066,7 +1220,17 @@ msgstr ""
 msgid "The file storage is not available. Please try again later."
 msgstr ""
 
+msgid "The name is too long."
+msgstr ""
+
 msgid "The order is not readable."
+msgstr ""
+
+msgid "The pause must be a whole number of minutes."
+msgstr ""
+
+#, python-format
+msgid "The pause must be between 0 and %(max)s minutes."
 msgstr ""
 
 msgid ""
@@ -1075,6 +1239,9 @@ msgid ""
 msgstr ""
 
 msgid "The role of each user. Changes apply at once."
+msgstr ""
+
+msgid "The same problem again within this time is not sent again (a higher severity is)."
 msgstr ""
 
 #, python-format
@@ -1106,6 +1273,10 @@ msgstr ""
 msgid "The shares are not readable."
 msgstr ""
 
+#, python-format
+msgid "The test message did not go out: %(error)s"
+msgstr ""
+
 #, python-brace-format
 msgid "The user name is the one you signed in with: {user}."
 msgstr ""
@@ -1114,6 +1285,9 @@ msgid "The value is too large."
 msgstr ""
 
 msgid "The value must be an object."
+msgstr ""
+
+msgid "There is a rule for this severity already."
 msgstr ""
 
 #, python-format
@@ -1125,7 +1299,13 @@ msgid ""
 "see and change them."
 msgstr ""
 
+msgid "This channel works: the notifications of the event log reach you here."
+msgstr ""
+
 msgid "This deletes:"
+msgstr ""
+
+msgid "This kind of channel is not available."
 msgstr ""
 
 #, python-format
@@ -1138,13 +1318,31 @@ msgstr ""
 msgid "This type of account is not available to you."
 msgstr ""
 
+msgid "Thu"
+msgstr ""
+
+msgid "Times are written as HH:MM."
+msgstr ""
+
 msgid "Tip"
 msgstr ""
 
 msgid "Title"
 msgstr ""
 
+msgid "Topic"
+msgstr ""
+
+msgid "Tue"
+msgstr ""
+
+msgid "Type of event"
+msgstr ""
+
 msgid "Unknown action."
+msgstr ""
+
+msgid "Unknown channel."
 msgstr ""
 
 msgid "Unknown kind of item to share."
@@ -1168,14 +1366,26 @@ msgstr ""
 msgid "Unknown role."
 msgstr ""
 
+msgid "Unknown rule."
+msgstr ""
+
 #, python-format
 msgid "Unknown setting: %(path)s"
+msgstr ""
+
+msgid "Unknown severity."
 msgstr ""
 
 msgid "Unknown type of account."
 msgstr ""
 
 msgid "Unknown user."
+msgstr ""
+
+msgid "Unknown weekday."
+msgstr ""
+
+msgid "Until"
 msgstr ""
 
 #, python-brace-format
@@ -1220,6 +1430,9 @@ msgstr ""
 msgid "Web"
 msgstr ""
 
+msgid "Wed"
+msgstr ""
+
 msgid "What"
 msgstr ""
 
@@ -1228,7 +1441,21 @@ msgid ""
 "removes them by itself; whatever is removed here is first backed up."
 msgstr ""
 
+msgid "What reaches you per severity, unless an exception below says otherwise."
+msgstr ""
+
+msgid "When"
+msgstr ""
+
 msgid "When a share ends, who had joined sees a notice once."
+msgstr ""
+
+msgid ""
+"Which events of the event log reach you, when and over which of your channels. Without a rule you get no "
+"notification; the events are always in the event log."
+msgstr ""
+
+msgid "Which events reach you, when and over which channels (ntfy, e-mail, in the application)."
 msgstr ""
 
 msgid "Which role may use which area. Changes apply at once."
@@ -1241,7 +1468,13 @@ msgstr ""
 msgid "You can't change your own role."
 msgstr ""
 
+msgid "You have no channel yet."
+msgstr ""
+
 msgid "You may not use this page."
+msgstr ""
+
+msgid "Your channels"
 msgstr ""
 
 msgid "Your role does not give you access to any part of this application yet."
@@ -1286,6 +1519,9 @@ msgstr ""
 msgid "empty"
 msgstr ""
 
+msgid "failed"
+msgstr ""
+
 msgid "invited"
 msgstr ""
 
@@ -1326,6 +1562,9 @@ msgstr ""
 msgid "no backup yet"
 msgstr ""
 
+msgid "no channel"
+msgstr ""
+
 msgid "no findings"
 msgstr ""
 
@@ -1343,6 +1582,12 @@ msgstr ""
 msgid "no longer delivered: %(name)s — its tables are kept"
 msgstr ""
 
+msgid "no notification"
+msgstr ""
+
+msgid "no rule (no notification)"
+msgstr ""
+
 msgid "no tables left"
 msgstr ""
 
@@ -1357,6 +1602,9 @@ msgid "none for %(age)s (%(host)s)"
 msgstr ""
 
 msgid "not answering"
+msgstr ""
+
+msgid "not available"
 msgstr ""
 
 msgid "not available: no service directory, work queue or leadership"
@@ -1387,6 +1635,9 @@ msgid "not tested"
 msgstr ""
 
 msgid "nothing waiting"
+msgstr ""
+
+msgid "ntfy"
 msgstr ""
 
 msgid "off"
@@ -1433,6 +1684,10 @@ msgstr ""
 msgid "stored setting %(path)s"
 msgstr ""
 
+#, python-format
+msgid "subject contains «%(text)s»"
+msgstr ""
+
 msgid "switched off"
 msgstr ""
 
@@ -1455,6 +1710,9 @@ msgid "unknown"
 msgstr ""
 
 msgid "waiting"
+msgstr ""
+
+msgid "works"
 msgstr ""
 
 msgid "write"

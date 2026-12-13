@@ -51,7 +51,7 @@ def test_the_types_of_the_application_are_named_apart(app):
     from flaskspark.core import accounts, config
 
     cfg = config.load()
-    assert set(accounts.used_types(cfg, app=True)) == {"gitlab"}
+    assert set(accounts.used_types(cfg, app=True)) == {"gitlab", "smtp"}  # smtp: the core's (mail channels)
     assert "gitlab" not in accounts.used_types(cfg)  # the profile does not offer it
     assert accounts.declared(cfg, "demo", app=True) == ("gitlab",)
 
@@ -64,9 +64,10 @@ def test_admins_keep_the_applications_accounts(sso, clean_accounts, tests_pass):
     assert page.status_code == 200 and b'src="/api/settings/accounts"' in page.data
     data = admin.get("/api/settings/accounts").get_json()
     assert data["app"] is True and data["roles"] == [] and data["user"] == ""
-    (kind,) = data["types"]
+    smtp, kind = sorted(data["types"], key=lambda t: t["key"] != "smtp")
     assert kind["key"] == "gitlab" and kind["username"] is False and kind["secret_label"] == "Access token"
     assert kind["modules"] == ["Demo"]
+    assert smtp["key"] == "smtp" and smtp["modules"] == ["Core"]  # the core's: the mail channels of notifications
 
     # a token, no user name
     response = admin.post("/api/settings/accounts", json={"provider": "custom", "password": "glpat-1",

@@ -180,7 +180,8 @@ def test_core_manifest_names_its_tables(app):
     assert set(core.TABLES) == {"core_settings", "core_role_area", "core_user_settings", "core_user_role",
                                 "core_module_chains", "core_accounts", "core_account_types", "core_shares",
                                 "core_share_members", "core_share_notices", "core_attachments", "core_events",
-                                "core_event_severities", "core_event_action_uses"}
+                                "core_event_severities", "core_event_action_uses", "core_notify_channels",
+                                "core_notify_rules", "core_notify_sent"}
     assert set(core.TABLES) <= set(db.load_models().tables)
 
 

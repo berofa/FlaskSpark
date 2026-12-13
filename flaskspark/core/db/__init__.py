@@ -164,6 +164,12 @@ def has_table(s: Session, name: str) -> bool:
     return inspect(s.connection()).has_table(name)
 
 
+def column_names(s: Session, table: str) -> set[str]:
+    """The columns a table has in the database (empty when it is missing)."""
+    found = inspect(s.connection())
+    return {c["name"] for c in found.get_columns(table)} if found.has_table(table) else set()
+
+
 def load_models(cfg=None):
     """Every table of the enabled modules (their manifests' MODELS imported): Model.metadata, e.g. for the migrations."""
     from .. import config, modules

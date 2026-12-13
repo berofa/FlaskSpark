@@ -162,5 +162,9 @@
 
 {% block app_scripts %}
   <script type="module" src="{{ url_for('static', filename='flaskspark/js/app.js') }}"></script>
+  {#- The event log's notifications of the channel kind «toast» as toasts in every page of a signed-in user. #}
+  {% if access is defined and access.signed_in and access.user_id() %}
+    <script type="module" src="{{ url_for('static', filename='flaskspark/js/notify-toast.js') }}" data-notify-toast></script>
+  {% endif %}
   {% block page_scripts %}{% endblock %}
 {% endblock %}
