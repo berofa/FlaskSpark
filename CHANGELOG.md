@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-13
+
 ### Added
 - `flaskspark-event-watch` (`flaskspark.core.gateway.watch`): the watch off site expects the services' heartbeats over
   NATS and raises the alarm over its own ntfy or mail when they stop (reminders, one message when they are back).
