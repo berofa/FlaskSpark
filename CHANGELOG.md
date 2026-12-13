@@ -31,6 +31,8 @@ All notable changes to this project are documented in this file.
 - `db.column_names(session, table)`.
 
 ### Changed
+- A rule's subject matches the event's subject exactly (any case), no longer any subject that contains it
+  (a rule for one coin no longer catches another whose name starts the same).
 - `Notifier.report()`, `resolve()` and `send_event()` no longer send events to the global channels (the
   environment's ntfy): they go to the users whose subscriptions ask for them; without a rule nobody is notified.
   `send()` keeps using the global channels. The notifications service also starts without a global channel and

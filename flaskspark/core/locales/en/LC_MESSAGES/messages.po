@@ -1141,7 +1141,7 @@ msgstr ""
 msgid "Strikethrough"
 msgstr ""
 
-msgid "Subject contains"
+msgid "Subject"
 msgstr ""
 
 msgid "Sun"
@@ -1685,7 +1685,7 @@ msgid "stored setting %(path)s"
 msgstr ""
 
 #, python-format
-msgid "subject contains «%(text)s»"
+msgid "subject «%(text)s»"
 msgstr ""
 
 msgid "switched off"

@@ -57,7 +57,7 @@
           {% if current and current not in kind_options | map("first") | list %}<option value="{{ current }}" selected>{{ current.replace("|", " · ") }}</option>{% endif %}
         </ui-select>
       </div>
-      <div class="md:col-4"><ui-input name="subject" label="{{ _('Subject contains') }}" value="{{ rule.subject if rule and rule.subject else '' }}" maxlength="200"></ui-input></div>
+      <div class="md:col-4"><ui-input name="subject" label="{{ _('Subject') }}" value="{{ rule.subject if rule and rule.subject else '' }}" maxlength="200"></ui-input></div>
       <div class="md:col-4">
         <ui-select name="severity" label="{{ _('Severity') }}" value="{{ rule.severity if rule and rule.severity else '' }}">
           <option value="">{{ _("Any") }}</option>
@@ -198,7 +198,7 @@
         <details class="mb-3" data-exception="{{ rule.id }}">
           <summary>
             <span class="fw-semibold">{{ [rule.source, rule.type] | select | join(" · ") or _("Any") }}</span>
-            {% if rule.subject %}· {{ _("subject contains «%(text)s»", text=rule.subject) }}{% endif %}
+            {% if rule.subject %}· {{ _("subject «%(text)s»", text=rule.subject) }}{% endif %}
             {% if rule.severity %}· {{ _(severity_labels[rule.severity]) }}{% endif %}
             → {{ channel_names(rule) | join(", ") or _("no notification") }}
             {% if not rule.enabled %}<ui-badge variant="secondary">{{ _("switched off") }}</ui-badge>{% endif %}

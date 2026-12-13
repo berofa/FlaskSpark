@@ -80,13 +80,14 @@ def test_the_most_specific_exception_wins_else_the_base_rule():
     base = Rule(1, 1, severity=eventlog.WARNING, channels=(1,))
     by_source = Rule(2, 1, source="monitor", channels=(2,))
     by_type = Rule(3, 1, source="monitor", type="host.down", channels=())
-    by_subject = Rule(4, 1, subject="WEB", channels=(3,))
-    critical_only = Rule(5, 1, source="monitor", type="host.down", subject="web", severity=eventlog.CRITICAL)
+    by_subject = Rule(4, 1, subject="WEB-1", channels=(3,))
+    critical_only = Rule(5, 1, source="monitor", type="host.down", subject="web-1", severity=eventlog.CRITICAL)
     rules = [base, by_source, by_type, by_subject, critical_only]
     assert subscriptions.match(problem(), rules) is by_type  # two conditions beat one; channels () = none
     assert subscriptions.match(problem(severity=eventlog.CRITICAL), rules) is critical_only
     assert subscriptions.match(problem(type="disk.full"), rules) is by_source  # equal specificity: lowest id
-    assert subscriptions.match(problem(source="backup", type="x"), rules) is by_subject  # subject contains, any case
+    assert subscriptions.match(problem(source="backup", type="x"), rules) is by_subject  # the same subject, any case
+    assert subscriptions.match(problem(source="backup", type="x", subject="web-12"), rules) is base  # not a part of it
     assert subscriptions.match(problem(source="backup", subject="db"), rules) is base
     assert subscriptions.match(problem(source="backup", subject="db", severity=eventlog.INFO), rules) is None
     assert subscriptions.match(problem(severity=eventlog.LOG), rules) is None  # LOG never notifies
@@ -266,7 +267,7 @@ def test_an_event_of_one_user_goes_to_that_user_only(fake):
 
 def test_an_exception_without_channels_silences(fake):
     channel_id = subscribe(1)
-    subscriptions.save_rule(1, {"source": "monitor", "subject": "web", "channels": []})
+    subscriptions.save_rule(1, {"source": "monitor", "subject": "web-1", "channels": []})
     assert subscriptions.deliveries(problem()) == []
     assert [c.id for _u, c, _r in subscriptions.deliveries(problem(subject="db"))] == [channel_id]
 

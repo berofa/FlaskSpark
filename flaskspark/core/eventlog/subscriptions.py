@@ -4,7 +4,7 @@ Without a rule a user gets nothing; the events stay in the event log either way.
 - Channels (core_notify_channels): a user's own ways to be reached, of a kind (flaskspark.core.eventlog.channels:
   ntfy, mail, toast, or one a module registered); the secret field encrypted.
 - Rules (core_notify_rules): a base rule per severity (critical, warning, info; at most one each) and exceptions (a
-  source, a type or a subject that contains a text, optionally a severity too). For an event the most specific
+  source, a type or a subject (the same, any case), optionally a severity too). For an event the most specific
   matching exception wins (most conditions, then the oldest), else the base rule of its severity, else nothing. A rule
   names the channels (none: explicitly no notification), the weekdays and a time window (local time; over midnight
   when the end comes before the start: the part after midnight belongs to the day before), whether the «resolved»
@@ -93,7 +93,7 @@ class Rule:
             return False
         if self.type and self.type != event.type:
             return False
-        return not self.subject or self.subject.lower() in (event.subject or "").lower()
+        return not self.subject or self.subject.lower() == (event.subject or "").lower()
 
 
 def _session(url: str | None = None):

@@ -1153,8 +1153,8 @@ msgstr "Gespeichert; leer lässt es unverändert."
 msgid "Strikethrough"
 msgstr "Durchgestrichen"
 
-msgid "Subject contains"
-msgstr "Betreff enthält"
+msgid "Subject"
+msgstr "Betreff"
 
 msgid "Sun"
 msgstr "So"
@@ -1707,8 +1707,8 @@ msgid "stored setting %(path)s"
 msgstr "gespeicherte Einstellung %(path)s"
 
 #, python-format
-msgid "subject contains «%(text)s»"
-msgstr "Betreff enthält «%(text)s»"
+msgid "subject «%(text)s»"
+msgstr "Betreff «%(text)s»"
 
 msgid "switched off"
 msgstr "ausgeschaltet"
