@@ -1,0 +1,254 @@
+"""The event log in the database (core_events, core_event_severities; flaskspark.core.eventlog)."""
+
+from __future__ import annotations
+
+import logging
+import time
+from dataclasses import dataclass
+
+from .. import db
+from .model import ACKNOWLEDGED, ACTIVE, NONE, OPEN, RESOLVED, SEVERITIES, Event, EventError, more_severe
+
+log = logging.getLogger(__name__)
+
+# How long resolved events and events without a key stay (days); config.yaml `eventlog.retention_days` per severity.
+RETENTION_DAYS = {"critical": 730, "warning": 365, "info": 90, "log": 30}
+PRUNE_EVERY = 3600.0  # seconds: report() prunes at most this often per process
+_last_prune = 0.0
+
+
+@dataclass
+class Reported:
+    """What report() did: the event as stored, whether it is new, whether an open one became more severe."""
+
+    event: Event
+    created: bool
+    escalated: bool = False
+
+
+def _session(url: str | None = None):
+    return db.for_module(db.CORE, url).session()
+
+
+def _model():
+    from ..models import EventRow
+
+    return EventRow
+
+
+def to_event(row) -> Event:
+    return Event.from_dict({c: getattr(row, c) for c in Event.__dataclass_fields__ if hasattr(row, c)})
+
+
+def severity_for(source: str, type_: str, suggested: str, url: str | None = None) -> str:
+    """The severity of an event: the one an admin set for its source and type, else the source's."""
+    from ..models import EventSeverity
+
+    with _session(url) as s:
+        row = s.get(EventSeverity, (source, type_))
+        return row.severity if row else suggested
+
+
+def set_severity(source: str, type_: str, severity: str | None, user_id: int | None = None,
+                 url: str | None = None) -> None:
+    """Set the severity of a source's type of event (None: the source's again). Applies to events reported later."""
+    from ..models import EventSeverity
+
+    if severity is not None and severity not in SEVERITIES:
+        raise EventError(f"unknown severity {severity!r}")
+    with _session(url) as s:
+        row = s.get(EventSeverity, (source, type_))
+        if severity is None:
+            if row:
+                s.delete(row)
+            return
+        if row is None:
+            s.add(EventSeverity(source=source, type=type_, severity=severity, user_id=user_id))
+        else:
+            row.severity, row.user_id, row.changed = severity, user_id, time.time()
+
+
+def severities(url: str | None = None) -> dict[tuple[str, str], str]:
+    """The severities admins set: {(source, type): severity}."""
+    from ..models import EventSeverity
+
+    with _session(url) as s:
+        return {(r.source, r.type): r.severity for r in s.scalars(db.select(EventSeverity))}
+
+
+def report(event: Event, resolved: bool = False, cfg=None, url: str | None = None) -> Reported:
+    """Store an event. With a key and an active (open or acknowledged) event of the same source and key, that one is
+    updated instead (count, last_ts, texts, details; the severity only rises). resolved: the problem is over already
+    (stored as resolved, e.g. a check that failed and recovered between two runs)."""
+    event.check()
+    EventRow = _model()
+    now = event.ts
+    severity = severity_for(event.source, event.type, event.severity, url)
+    with _session(url) as s:
+        row = None
+        if event.key:
+            row = s.scalars(db.select(EventRow).where(EventRow.source == event.source, EventRow.key == event.key,
+                                                      EventRow.status.in_(ACTIVE))
+                            .order_by(db.desc(EventRow.ts)).limit(1)).first()
+        if row is not None:
+            before = row.severity
+            row.severity = more_severe(before, severity)
+            row.suggested = more_severe(row.suggested, event.severity)
+            row.count += 1
+            row.last_ts = now
+            row.title, row.summary, row.params = event.title, event.summary, event.params
+            row.details, row.links, row.subject = event.details, event.links, event.subject or row.subject
+            row.actions = [a.__dict__ for a in event.actions]
+            row.data = {**row.data, **event.data}
+            if resolved:
+                row.status, row.resolved_ts = RESOLVED, now
+            s.flush()
+            stored, created, escalated = to_event(row), False, row.severity != before
+        else:
+            status = (RESOLVED if resolved else OPEN) if event.key else NONE
+            row = EventRow(id=event.id, ts=now, last_ts=now, count=1, source=event.source, type=event.type,
+                           subject=event.subject, severity=severity, suggested=event.severity, key=event.key,
+                           status=status, title=event.title, summary=event.summary, params=event.params,
+                           details=event.details, links=event.links,
+                           actions=[a.__dict__ for a in event.actions], data=event.data, area=event.area,
+                           parent_id=event.parent_id, resolved_ts=now if status == RESOLVED else None)
+            s.add(row)
+            s.flush()
+            stored, created, escalated = to_event(row), True, False
+    _maybe_prune(cfg, url)
+    return Reported(stored, created, escalated)
+
+
+def resolve(source: str, key: str, summary: str | None = None, params: dict | None = None, ts: float | None = None,
+            url: str | None = None) -> Event | None:
+    """The active event of this source and key is over: resolved (with a closing summary, optional). None when there
+    is none."""
+    EventRow = _model()
+    with _session(url) as s:
+        row = s.scalars(db.select(EventRow).where(EventRow.source == source, EventRow.key == key,
+                                                  EventRow.status.in_(ACTIVE))
+                        .order_by(db.desc(EventRow.ts)).limit(1)).first()
+        if row is None:
+            return None
+        row.status, row.resolved_ts = RESOLVED, ts or time.time()
+        if summary is not None:
+            row.summary, row.params = summary, {**row.params, **(params or {})}
+        s.flush()
+        return to_event(row)
+
+
+def acknowledge(event_id: str, user_id: int | None = None, url: str | None = None) -> Event | None:
+    """Someone takes care of an open event (it stays active, a later report of its key still updates it)."""
+    EventRow = _model()
+    with _session(url) as s:
+        row = s.get(EventRow, event_id)
+        if row is None:
+            return None
+        if row.status == OPEN:
+            row.status, row.acknowledged_ts, row.acknowledged_by = ACKNOWLEDGED, time.time(), user_id
+        s.flush()
+        return to_event(row)
+
+
+def get(event_id: str, url: str | None = None) -> Event | None:
+    with _session(url) as s:
+        row = s.get(_model(), event_id)
+        return to_event(row) if row else None
+
+
+def query(*, source: str | None = None, type_: str | None = None, severities: tuple[str, ...] | None = None,
+          status: tuple[str, ...] | None = None, areas: list[str | None] | None = None, since: float | None = None,
+          until: float | None = None, parent_id: str | None = None, top_level: bool = False, limit: int = 100,
+          url: str | None = None) -> list[Event]:
+    """Events, newest first. areas: only these (None in it: the events without an area); top_level: no events that
+    belong to an incident."""
+    EventRow = _model()
+    q = db.select(EventRow)
+    if source:
+        q = q.where(EventRow.source == source)
+    if type_:
+        q = q.where(EventRow.type == type_)
+    if severities:
+        q = q.where(EventRow.severity.in_(severities))
+    if status:
+        q = q.where(EventRow.status.in_(status))
+    if areas is not None:
+        named = [a for a in areas if a is not None]
+        cond = EventRow.area.in_(named) if named else None
+        if None in areas:
+            cond = EventRow.area.is_(None) if cond is None else db.or_(cond, EventRow.area.is_(None))
+        q = q.where(cond if cond is not None else db.literal(False))
+    if since is not None:
+        q = q.where(EventRow.last_ts >= since)
+    if until is not None:
+        q = q.where(EventRow.ts < until)
+    if parent_id is not None:
+        q = q.where(EventRow.parent_id == parent_id)
+    elif top_level:
+        q = q.where(EventRow.parent_id.is_(None))
+    with _session(url) as s:
+        return [to_event(r) for r in s.scalars(q.order_by(db.desc(EventRow.ts)).limit(limit))]
+
+
+def attach(event_id: str, incident_id: str | None, url: str | None = None) -> bool:
+    """Make an event part of an incident (another event), or none (None). False when one of them is not there."""
+    EventRow = _model()
+    if event_id == incident_id:
+        raise EventError("an event can't be its own incident")
+    with _session(url) as s:
+        row = s.get(EventRow, event_id)
+        if row is None or (incident_id is not None and s.get(EventRow, incident_id) is None):
+            return False
+        row.parent_id = incident_id
+        return True
+
+
+def children(incident_id: str, url: str | None = None) -> list[Event]:
+    """The events of an incident, oldest first."""
+    return list(reversed(query(parent_id=incident_id, limit=10000, url=url)))
+
+
+def retention(cfg=None) -> dict[str, float]:
+    """Days per severity (config.yaml eventlog.retention_days over RETENTION_DAYS)."""
+    if cfg is None:
+        from .. import config
+
+        cfg = config.load()
+    own = ((cfg.section("eventlog") or {}).get("retention_days") or {}) if cfg is not None else {}
+    out = dict(RETENTION_DAYS)
+    for severity, days in own.items():
+        if severity in out:
+            try:
+                out[severity] = float(days)
+            except (TypeError, ValueError):
+                log.warning("eventlog.retention_days.%s: not a number (%r), kept %s", severity, days, out[severity])
+    return out
+
+
+def prune(cfg=None, now: float | None = None, url: str | None = None) -> int:
+    """Delete the events past their retention: resolved ones and those without a key (active problems stay, however
+    old). Returns how many."""
+    EventRow = _model()
+    now = now or time.time()
+    removed = 0
+    with _session(url) as s:
+        for severity, days in retention(cfg).items():
+            if days <= 0:
+                continue
+            removed += s.execute(db.delete(EventRow).where(
+                EventRow.severity == severity, EventRow.status.in_((RESOLVED, NONE)),
+                EventRow.last_ts < now - days * 86400)).rowcount or 0
+    return removed
+
+
+def _maybe_prune(cfg, url) -> None:
+    global _last_prune
+    if time.time() - _last_prune < PRUNE_EVERY:
+        return
+    _last_prune = time.time()
+    try:
+        removed = prune(cfg, url=url)
+        if removed:
+            log.info("event log: %s old events removed", removed)
+    except Exception as exc:  # noqa: BLE001 - pruning must never stop a report
+        log.warning("event log: pruning failed: %s", exc)

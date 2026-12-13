@@ -324,25 +324,7 @@ def test_guardian_findings_and_notifications_in_the_applications_language(tmp_pa
     assert sent and channel.delivered == ["Behoben: Backup"]
 
 
-def test_the_notification_history_is_opt_in(tmp_path, monkeypatch):
-    from flaskspark.core import paths
-
-    monkeypatch.setattr(paths, "STATE_DIR", tmp_path / "state")
-    channel = FakeChannel()
-    notify.Notifier(cfg_of(), channels_=[channel], outbox_dir=tmp_path).send("Off", "x")
-    assert notify.history() == [] and not notify.history_file().exists()
-    on = notify.Notifier(cfg_of(notifications={"history": True}), channels_=[channel], outbox_dir=tmp_path,
-                         enabled=lambda c: c != "noisy")
-    on.send("First", "one", priority=notify.HIGH)
-    on.send("Muted", "two", category="noisy")
-    found = notify.history()
-    assert [(e["title"], e.get("muted", False)) for e in found] == [("Muted", True), ("First", False)]
-    assert found[1]["priority"] == notify.HIGH and notify.history(limit=1)[0]["title"] == "Muted"
-    assert notify.history_file() == tmp_path / "state" / "notifications" / "history.jsonl"
-    monkeypatch.setattr(notify, "HISTORY_MAX_BYTES", 400)
-    for n in range(10):
-        on.send(f"Message {n}", "x" * 40)
-    assert notify.history_file().stat().st_size <= 800 and notify.history()[0]["title"] == "Message 9"
+# The notification history lives in the event log: tests/core/test_eventlog.py
 
 
 def test_a_broken_tile_does_not_take_the_others():

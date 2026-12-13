@@ -4,7 +4,22 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- The event log (`flaskspark.core.eventlog`): events of every source in one form (source, type, subject, severity,
+  key, texts, details, links, actions, area), stored in `core_events` with status (open, acknowledged, resolved; the
+  same key updates an active event, the severity only rises), severities an admin sets per type, incidents (events
+  belonging to another one), retention per severity (`eventlog.retention_days`), one rendering for every kind of
+  channel (`eventlog.render`) and actions through signed links that expire and work once (`eventlog.actions`,
+  `/eventlog/action/<token>`). `Notifier.report(event)` / `Notifier.resolve(source, key)` store and send events;
+  `NotificationChannel.render_kind` says how events are rendered for a channel; ntfy shows actions as buttons
+  (`eventlog.base_url`).
+- `secrets.signing_key(module)`: a key to sign with, derived from the same key text as the encryption key.
+
 ### Changed
+- The notification history (`notifications.history`) is kept in the event log instead of
+  `STATE_DIR/notifications/history.jsonl`; `notify.history()` reads it from there. `notify.history_file()`,
+  `notify.HISTORY` and `notify.HISTORY_MAX_BYTES` are gone; an existing `history.jsonl` is no longer read.
+
 - Backups are rotated by generations, each kind on its own: the newest backup of every hour for a day, of every day
   for a week, of every ISO week for a month, of every month for a year and of every year forever (`backup.retention`,
   the choice is the pure function `backup.keep()`). `backup.prune(dest, retention, now)` replaces

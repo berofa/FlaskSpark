@@ -87,6 +87,11 @@ def decrypt(token: str, key: str | None = None, module: str | None = None) -> st
         raise SecretKeyError(f"secret not readable ({env_key()} changed?)") from exc
 
 
+def signing_key(module: str | None = None, key: str | None = None) -> bytes:
+    """A key to sign with (HMAC), derived from the same key text but never equal to the encryption key."""
+    return hashlib.sha256(b"flaskspark-signing:" + (key or _raw_key(module)).encode()).digest()
+
+
 def mask(value: str, visible: int = 4) -> str:
     """A secret for people: its first characters only ("sk-a…")."""
     return value[:visible] + "…" if len(value) > visible else "…"

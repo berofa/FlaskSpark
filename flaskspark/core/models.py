@@ -14,6 +14,10 @@
     core_share_members  an invited user's answer for an item that is joined first: joined or declined
     core_share_notices  a message shown once to a user (a share ended, they were removed)
     core_attachments    files attached to an item of a module (flaskspark.core.attachments)
+    core_events         the event log: what the sources reported, with severity, status and incident
+                        (flaskspark.core.eventlog)
+    core_event_severities  the severity an admin set for a type of event, over the one its source suggests
+    core_event_action_uses  the signed action links already used (each works once)
 
 On the database API, not Flask-SQLAlchemy: the services read the settings too (config.load()) and load no Flask.
 Role and user ids point at FlaskSpark's tables (roles, user) without a foreign key: those exist only in an application
@@ -30,7 +34,7 @@ from .db import (JSON, BigInteger, Boolean, Float, Index, Integer, Mapped, Model
 
 TABLES = ("core_settings", "core_role_area", "core_user_settings", "core_user_role", "core_module_chains",
           "core_accounts", "core_account_types", "core_shares", "core_share_members", "core_share_notices",
-          "core_attachments")
+          "core_attachments", "core_events", "core_event_severities", "core_event_action_uses")
 
 
 class StoredSetting(Model):
@@ -201,3 +205,61 @@ class Attachment(Model):
     sorting: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     uploaded_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
     uploaded: Mapped[float] = mapped_column(Float, nullable=False, default=time.time)
+
+
+# --- the event log (flaskspark.core.eventlog) -------------------------------------------------------------------------
+class EventRow(Model):
+    """An event a source reported (flaskspark.core.eventlog.Event). An event with a key is a problem that can be
+    resolved: while it is open, the same key updates it (count, last_ts) instead of adding a row. parent_id: the
+    incident (another event) it belongs to."""
+
+    __tablename__ = "core_events"
+    __table_args__ = (Index("ix_core_events_source_key", "source", "key"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    ts: Mapped[float] = mapped_column(Float, nullable=False, index=True)
+    last_ts: Mapped[float] = mapped_column(Float, nullable=False)
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    source: Mapped[str] = mapped_column(String(64), nullable=False)
+    type: Mapped[str] = mapped_column(String(64), nullable=False)
+    subject: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    suggested: Mapped[str] = mapped_column(String(16), nullable=False)  # the source's severity
+    key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    params: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    details: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    links: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    actions: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    data: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    area: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    parent_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    acknowledged_ts: Mapped[float | None] = mapped_column(Float, nullable=True)
+    acknowledged_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    resolved_ts: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class EventSeverity(Model):
+    """The severity an admin set for a type of event of a source, over the one the source suggests."""
+
+    __tablename__ = "core_event_severities"
+
+    source: Mapped[str] = mapped_column(String(64), primary_key=True)
+    type: Mapped[str] = mapped_column(String(64), primary_key=True)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    changed: Mapped[float] = mapped_column(Float, nullable=False, default=time.time)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class EventActionUse(Model):
+    """A signed action link that was used (its nonce): each link works once."""
+
+    __tablename__ = "core_event_action_uses"
+
+    nonce: Mapped[str] = mapped_column(String(32), primary_key=True)
+    event_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    used: Mapped[float] = mapped_column(Float, nullable=False, index=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)

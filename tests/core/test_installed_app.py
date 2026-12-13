@@ -131,15 +131,15 @@ def test_upgrade_creates_the_tables_of_the_core_and_the_modules(cfg, url):
     assert found.pending == [] and found.current["alpha"] == ALPHA_REVISION
 
 
-def test_the_cores_chain_brings_accounts_shares_and_attachments(cfg, url):
-    """A fresh database: the core's history creates the tables of accounts, shares and attachments, and `db check`
-    (migrations.differences) finds nothing between them and the models."""
+def test_the_cores_chain_brings_accounts_shares_attachments_and_the_event_log(cfg, url):
+    """A fresh database: the core's history creates the tables of accounts, shares, attachments and the event log, and
+    `db check` (migrations.differences) finds nothing between them and the models."""
     from flaskspark.core.db import migrations
 
     migrations.upgrade(cfg, url)
     assert {"core_accounts", "core_account_types", "core_shares", "core_share_members", "core_share_notices",
-            "core_attachments"} <= _tables(url)
-    assert "7d3f9a2c1e64" in _versions(url)
+            "core_attachments", "core_events", "core_event_severities", "core_event_action_uses"} <= _tables(url)
+    assert "9a4c6e2b1d57" in _versions(url)  # the core's head
     assert migrations.differences(cfg, url) == {}
 
 
