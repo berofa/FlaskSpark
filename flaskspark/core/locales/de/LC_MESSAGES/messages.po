@@ -182,7 +182,7 @@ msgid "A dashboard needs its area, like any other page; each module's section as
 msgstr "Ein Dashboard braucht seinen Bereich wie jede andere Seite; jeder Abschnitt eines Moduls fragt nach seinem eigenen."
 
 msgid "A rule needs a severity or a condition."
-msgstr "Eine Regel braucht einen Schweregrad oder eine Bedingung."
+msgstr "Eine Regel braucht eine Stufe oder eine Bedingung."
 
 msgid "A time window needs a start and an end."
 msgstr "Ein Zeitfenster braucht einen Anfang und ein Ende."
@@ -311,7 +311,7 @@ msgid "Bulleted list"
 msgstr "Aufzählung"
 
 msgid "By severity"
-msgstr "Nach Schweregrad"
+msgstr "Nach Stufe"
 
 msgid "Calendars (CalDAV)"
 msgstr "Kalender (CalDAV)"
@@ -536,7 +536,7 @@ msgid "Folder"
 msgstr "Ordner"
 
 msgid "For certain events: the most specific matching exception wins over the rule of the severity."
-msgstr "Für bestimmte Ereignisse: Die genaueste passende Ausnahme geht der Regel des Schweregrads vor."
+msgstr "Für bestimmte Ereignisse: Die genaueste passende Ausnahme geht der Regel der Stufe vor."
 
 msgid "Formatting"
 msgstr "Formatierung"
@@ -609,7 +609,7 @@ msgstr "Wichtig"
 msgid "In the application"
 msgstr "In der Anwendung"
 
-msgid "Info"
+msgid "Information"
 msgstr "Info"
 
 msgid "Insert"
@@ -1072,7 +1072,7 @@ msgid "Several at once, at most {size} each"
 msgstr "Mehrere auf einmal möglich, je höchstens {size}"
 
 msgid "Severity"
-msgstr "Schweregrad"
+msgstr "Stufe"
 
 msgid "Share"
 msgstr "Teilen"
@@ -1258,7 +1258,7 @@ msgid "The role of each user. Changes apply at once."
 msgstr "Die Rolle jedes Benutzers. Änderungen gelten sofort."
 
 msgid "The same problem again within this time is not sent again (a higher severity is)."
-msgstr "Dasselbe Problem wird innerhalb dieser Zeit nicht nochmals gesendet (ein höherer Schweregrad schon)."
+msgstr "Dasselbe Problem wird innerhalb dieser Zeit nicht nochmals gesendet (eine höhere Stufe schon)."
 
 #, python-format
 msgid "The server answered %(status)s, not as a %(service)s server."
@@ -1304,7 +1304,7 @@ msgid "The value must be an object."
 msgstr "Der Wert muss ein Objekt sein."
 
 msgid "There is a rule for this severity already."
-msgstr "Für diesen Schweregrad gibt es schon eine Regel."
+msgstr "Für diese Stufe gibt es schon eine Regel."
 
 #, python-format
 msgid "There is an account «%(name)s» already."
@@ -1392,7 +1392,7 @@ msgid "Unknown setting: %(path)s"
 msgstr "Unbekannte Einstellung: %(path)s"
 
 msgid "Unknown severity."
-msgstr "Unbekannter Schweregrad."
+msgstr "Unbekannte Stufe."
 
 msgid "Unknown type of account."
 msgstr "Unbekannte Art von Konto."
@@ -1462,7 +1462,7 @@ msgstr ""
 "FlaskSpark entfernt sie nie von selbst; was du hier entfernst, wird vorher gesichert."
 
 msgid "What reaches you per severity, unless an exception below says otherwise."
-msgstr "Was dich pro Schweregrad erreicht, sofern eine Ausnahme unten nichts anderes sagt."
+msgstr "Was dich pro Stufe erreicht, sofern eine Ausnahme unten nichts anderes sagt."
 
 msgid "When"
 msgstr "Wann"

@@ -25,7 +25,7 @@ from flaskspark.core.module import N_
 from flaskspark.core.secrets import SecretKeyError
 from flaskspark.core.web import OPEN, get_access, user_id
 
-SEVERITY_LABELS = {eventlog.CRITICAL: N_("Critical"), eventlog.WARNING: N_("Warning"), eventlog.INFO: N_("Info")}
+SEVERITY_LABELS = {eventlog.CRITICAL: N_("Critical"), eventlog.WARNING: N_("Warning"), eventlog.INFO: N_("Information")}
 DAY_LABELS = (N_("Mon"), N_("Tue"), N_("Wed"), N_("Thu"), N_("Fri"), N_("Sat"), N_("Sun"))
 
 

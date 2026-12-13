@@ -601,7 +601,7 @@ msgstr ""
 msgid "In the application"
 msgstr ""
 
-msgid "Info"
+msgid "Information"
 msgstr ""
 
 msgid "Insert"
