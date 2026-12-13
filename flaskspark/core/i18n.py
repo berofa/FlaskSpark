@@ -122,6 +122,18 @@ def _process_directories() -> tuple[str, ...]:
     return _dirs
 
 
+def set_directories(dirs) -> None:
+    """The catalogues of this process, for a process outside an application that has no configuration to find them
+    in (e.g. the event gateway: the core's, core_locales()); None: found from the configuration again."""
+    global _dirs
+    _dirs = None if dirs is None else tuple(str(d) for d in dirs)
+
+
+def core_locales() -> Path:
+    """The core's catalogues (flaskspark/core/locales)."""
+    return Path(__file__).resolve().parent / "locales"
+
+
 def _stamp(locale: str, dirs: tuple[str, ...]) -> tuple:
     """The .mo files of `locale` in `dirs` with their mtimes: a catalogue is loaded again when this changes."""
     out = []
@@ -352,6 +364,6 @@ def reset() -> None:
         _checked.clear()
 
 
-__all__ = ["HEADER", "N_", "app_language", "best_match", "catalogue", "current_language", "directories", "gettext",
-           "language", "language_of", "locales", "ntr", "request_headers", "reset", "tr", "translations", "using",
-           "with_request_language"]
+__all__ = ["HEADER", "N_", "app_language", "best_match", "catalogue", "core_locales", "current_language", "directories",
+           "gettext", "language", "language_of", "locales", "ntr", "request_headers", "reset", "set_directories", "tr",
+           "translations", "using", "with_request_language"]

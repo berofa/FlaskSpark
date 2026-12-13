@@ -123,6 +123,14 @@ msgid "%(n)s waiting"
 msgstr ""
 
 #, python-format
+msgid "%(name)s failed"
+msgstr ""
+
+#, python-format
+msgid "%(name)s finished"
+msgstr ""
+
+#, python-format
 msgid "%(open)s requests, %(ws)s WebSockets"
 msgstr ""
 
@@ -413,6 +421,9 @@ msgstr ""
 msgid "Colour mode: system"
 msgstr ""
 
+msgid "Command"
+msgstr ""
+
 msgid "Commands"
 msgstr ""
 
@@ -528,6 +539,9 @@ msgstr ""
 msgid "Drop images, videos or documents here or click"
 msgstr ""
 
+msgid "Duration"
+msgstr ""
+
 msgid "E-mail"
 msgstr ""
 
@@ -553,6 +567,13 @@ msgstr ""
 msgid "Exceptions"
 msgstr ""
 
+msgid "Exit code"
+msgstr ""
+
+#, python-format
+msgid "Exit code %(code)s after %(duration)s."
+msgstr ""
+
 #, python-format
 msgid "Failed automatically: %(action)s (%(result)s)"
 msgstr ""
@@ -571,6 +592,10 @@ msgstr ""
 
 #, python-format
 msgid "Fine again since %(now)s (since %(first)s)."
+msgstr ""
+
+#, python-format
+msgid "Finished after %(duration)s."
 msgstr ""
 
 msgid "FlaskSpark's record of the module (when it comes back, it starts afresh)"
@@ -949,6 +974,9 @@ msgstr ""
 msgid "Open {title}"
 msgstr ""
 
+msgid "Output"
+msgstr ""
+
 msgid "Outside this time"
 msgstr ""
 
@@ -1102,6 +1130,10 @@ msgstr ""
 msgid "Sending (SMTP)"
 msgstr ""
 
+#, python-format
+msgid "Sent by the event gateway: the application has not processed this event for %(minutes)s minutes."
+msgstr ""
+
 msgid "Server"
 msgstr ""
 
@@ -1205,6 +1237,9 @@ msgid "Slow consumers"
 msgstr ""
 
 msgid "Source"
+msgstr ""
+
+msgid "Started"
 msgstr ""
 
 msgid "State directory of a module that is gone"

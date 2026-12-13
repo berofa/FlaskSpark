@@ -33,6 +33,8 @@ form, stored with severity and status, shown and sent the same way everywhere.
   sent. flaskspark.core.notify.Notifier.report() sends through them. A rule may collect what falls outside its window
   for a summary (digest.py), name conditions modules provide (conditions.py) and set per action a mode (auto, button,
   off); browser push is a kind of channel of its own (webpush.py).
+- **Intake** (intake.py): events from outside (the event gateway, flaskspark.core.eventclient) come through the
+  JetStream stream EVENTS; the notifications service reports them (config.yaml `notifications.intake`).
 
 Tables: core_events, core_event_severities, core_event_action_uses, core_event_action_runs, core_notify_channels,
 core_notify_rules, core_notify_sent, core_notify_digest, core_notify_keys (flaskspark.core.models).

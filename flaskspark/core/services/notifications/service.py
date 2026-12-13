@@ -18,8 +18,14 @@ Channel kinds of modules (flaskspark.core.eventlog.channels): the service loads 
 registers the kinds and condition providers) and connects flaskspark.core.events as its NATS user, so a kind's send()
 may ask the service of its module (events.request); the subjects it asks need the user's NATS rights.
 
+Events from outside (flaskspark.core.eventlog.intake, config.yaml `notifications.intake.enabled`): the service takes the
+event stream (EVENTS, subjects events.<source>; written by the event gateway and flaskspark.core.eventclient) with a
+durable consumer and reports every event through the Notifier, acked once it is processed. Set up in a task of its
+own (tried again until it works), so the deliveries never wait for it.
+
 NATS user "notify" (NATS_NOTIFY_USER / NATS_NOTIFY_PASSWORD): the stream JOBS (consumers notify-p1..3), the bucket
-jobs_done and its heartbeat ms.notifications.heartbeat; plus the request subjects of the modules' channel kinds.
+jobs_done and its heartbeat ms.notifications.heartbeat; plus the request subjects of the modules' channel kinds; with
+the intake the stream EVENTS (its consumer), the bucket events_done and reading the bucket events_fallback.
 """
 
 from __future__ import annotations
@@ -28,7 +34,7 @@ import asyncio
 import logging
 
 from flaskspark.core import notify
-from flaskspark.core.eventlog import digest
+from flaskspark.core.eventlog import digest, intake as event_intake
 from flaskspark.core.queue import Job, Skip, Worker
 from flaskspark.core.service import AsyncService
 
@@ -39,8 +45,10 @@ class NotificationsService(AsyncService):
     NAME, NATS_USER = "notifications", "notify"
     START_RETRY = 5.0  # the stream needs NATS with JetStream: wait for it
 
-    def __init__(self, nc, channels: list[notify.NotificationChannel] | None = None):
+    def __init__(self, nc, channels: list[notify.NotificationChannel] | None = None,
+                 intake: event_intake.Intake | None = None):
         self.nc = nc
+        self.intake = intake
         self.channels = {c.kind: c for c in (notify.channels() if channels is None else channels)}
         self.worker = Worker(nc, notify.KIND, self.deliver, ack_wait=60.0, max_tries=1000)
         self.tasks: list[asyncio.Task] = []
@@ -89,12 +97,16 @@ class NotificationsService(AsyncService):
 
     def details(self) -> dict:
         # the users' own channels (subscriptions) are read per message: the service is fine without global ones
-        return {**self.worker.stats, "channels": sorted(self.channels), "user_channels": True, "ok": True}
+        return {**self.worker.stats, "channels": sorted(self.channels), "user_channels": True, "ok": True,
+                **(self.intake.details() if self.intake is not None else {})}
 
     @classmethod
     async def create(cls, nc) -> NotificationsService:
+        from flaskspark.core import config
+
         prepare()
-        return cls(nc)
+        cfg = config.load()
+        return cls(nc, intake=event_intake.Intake(nc, cfg) if event_intake.enabled(cfg) else None)
 
     async def start(self) -> None:
         if not self.channels:
@@ -103,9 +115,13 @@ class NotificationsService(AsyncService):
                         "own channels are served")
         await self.worker.start()
         self.tasks = [asyncio.create_task(self.worker.run()), asyncio.create_task(self.digests())]
+        if self.intake is not None:
+            self.tasks.append(asyncio.create_task(self.intake.run()))
 
     async def stop(self) -> None:
         self.worker.stop()
+        if self.intake is not None:
+            self.intake.stop()
         for t in self.tasks:
             t.cancel()
         await asyncio.gather(*self.tasks, return_exceptions=True)

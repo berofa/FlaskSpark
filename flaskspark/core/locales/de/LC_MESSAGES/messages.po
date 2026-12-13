@@ -126,6 +126,14 @@ msgid "%(n)s waiting"
 msgstr "%(n)s wartend"
 
 #, python-format
+msgid "%(name)s failed"
+msgstr "%(name)s fehlgeschlagen"
+
+#, python-format
+msgid "%(name)s finished"
+msgstr "%(name)s abgeschlossen"
+
+#, python-format
 msgid "%(open)s requests, %(ws)s WebSockets"
 msgstr "%(open)s Anfragen, %(ws)s WebSockets"
 
@@ -423,6 +431,9 @@ msgstr "Farbmodus: hell"
 msgid "Colour mode: system"
 msgstr "Farbmodus: System"
 
+msgid "Command"
+msgstr "Befehl"
+
 msgid "Commands"
 msgstr "Befehle"
 
@@ -538,6 +549,9 @@ msgstr "Herunterladen"
 msgid "Drop images, videos or documents here or click"
 msgstr "Bilder, Videos oder Dokumente hierher ziehen oder klicken"
 
+msgid "Duration"
+msgstr "Dauer"
+
 msgid "E-mail"
 msgstr "E-Mail"
 
@@ -563,6 +577,13 @@ msgstr "Fehler"
 msgid "Exceptions"
 msgstr "Ausnahmen"
 
+msgid "Exit code"
+msgstr "Exit-Code"
+
+#, python-format
+msgid "Exit code %(code)s after %(duration)s."
+msgstr "Exit-Code %(code)s nach %(duration)s."
+
 #, python-format
 msgid "Failed automatically: %(action)s (%(result)s)"
 msgstr "Automatisch fehlgeschlagen: %(action)s (%(result)s)"
@@ -582,6 +603,10 @@ msgstr "Befund"
 #, python-format
 msgid "Fine again since %(now)s (since %(first)s)."
 msgstr "Wieder in Ordnung seit %(now)s (seit %(first)s)."
+
+#, python-format
+msgid "Finished after %(duration)s."
+msgstr "Abgeschlossen nach %(duration)s."
 
 msgid "FlaskSpark's record of the module (when it comes back, it starts afresh)"
 msgstr "FlaskSparks Vermerk zum Modul (kommt es zurück, beginnt es von vorn)"
@@ -965,6 +990,9 @@ msgstr "Im Browser öffnen"
 msgid "Open {title}"
 msgstr "{title} öffnen"
 
+msgid "Output"
+msgstr "Ausgabe"
+
 msgid "Outside this time"
 msgstr "Ausserhalb dieser Zeit"
 
@@ -1118,6 +1146,10 @@ msgstr "Test senden"
 msgid "Sending (SMTP)"
 msgstr "Senden (SMTP)"
 
+#, python-format
+msgid "Sent by the event gateway: the application has not processed this event for %(minutes)s minutes."
+msgstr "Vom Event-Gateway gesendet: Die Anwendung hat dieses Ereignis seit %(minutes)s Minuten nicht verarbeitet."
+
 msgid "Server"
 msgstr "Server"
 
@@ -1222,6 +1254,9 @@ msgstr "Langsame Consumer"
 
 msgid "Source"
 msgstr "Quelle"
+
+msgid "Started"
+msgstr "Gestartet"
 
 msgid "State directory of a module that is gone"
 msgstr "Statusverzeichnis eines Moduls, das es nicht mehr gibt"

@@ -35,7 +35,8 @@ operations matter more than a front-end build of their own.
   [browser JavaScript](#browser-javascript), [translations](#translations), [live data](#live-data)
 - [Running modular apps](#running-modular-apps): [services and the command line](#services-and-the-command-line),
   [status](#service-directory-and-status-tiles), [systemd](#systemd), [leadership](#leadership),
-  [job queue](#job-queue), [notifications](#notifications), [event log](#event-log), [guardian](#guardian),
+  [job queue](#job-queue), [notifications](#notifications), [event log](#event-log),
+  [event gateway](#event-gateway), [guardian](#guardian),
   [backups](#backups),
   [secrets](#secrets), [NATS users](#nats-users-and-permissions), [sessions](#sessions), [deployment](#deployment)
 - [Web components](#web-components)
@@ -2133,6 +2134,163 @@ channels.register(channels.ChannelKind(
 - **Who**: only users who may see an event: their role may use its area (admins everything; an event without an area goes to admins only); an event with a `user_id` only to that user. `subscriptions.user_areas(user_id)` answers outside a request too.
 - **Delivery**: `subscriptions.plan(event, resolved=False)` gives `.send` and `.collect`, each (user, channel, rule) (`subscriptions.deliveries()`: `.send` only); the Notifier runs the automatic actions, renders each message in the user's language (their personal language, else the application's) and queues it with the job channel `user:<id>` (the notifications service reads the channel per message, and runs without global channels too), or sends it at once / keeps it in the outbox without the queue. What was sent is kept 30 days (`core_notify_sent`) for the pause and so «resolved» goes only to users who got the problem.
 
+### Event gateway
+Events from outside the application (monitoring, hypervisors, container managers, home automation, cron jobs on other hosts) go into one JetStream stream, and the application's notifications service takes them from there into the [event log](#event-log). Three parts:
+
+- **Sources on NATS** publish straight into the stream with `flaskspark.core.eventclient` (standard library and `nats-py` only, no application needed) or its command line `flaskspark-event`; while NATS can't be reached, events wait in a local spool.
+- **The event gateway** (`flaskspark-event-gateway`, `flaskspark.core.gateway`) is a small process of its own with an HTTP endpoint for webhook sources that can't speak NATS: Alertmanager, Komodo, Proxmox VE / Backup Server, Home Assistant or anything that posts JSON. It has no database and no `config.yaml` and may run several times (e.g. one on every NATS node). It also keeps an **emergency path**: when the application does not take the events, it sends the critical ones itself.
+- **The intake** (`flaskspark.core.eventlog.intake`) in the notifications service: a durable consumer on the stream that hands each event to `Notifier.report()` (or `resolve()`): stored, matched with the subscriptions, sent.
+
+```text
+webhook ──HTTP──> event gateway ──┐
+script ──flaskspark-event────────┼──> stream EVENTS (events.<source>) ──> notifications service ──> event log, subscriptions
+                                 │                                    └── gateway watches the consumer: critical events
+                                 └─ spool while NATS is away               waiting > 5 min -> ntfy, else mail (once)
+```
+
+#### The stream
+- Stream `EVENTS`, subjects `events.<source>` (one per source: NATS permissions can give each source its own subject), retention by limits: 7 days and 1 GiB (the oldest go first), file storage, `NATS_REPLICAS` copies, duplicate window one hour. Created when missing by the gateway and by the intake (an existing stream is left as it is).
+- A message is an event as JSON (`eventclient.make()`, checked by `eventclient.validate()`; at most 256 KiB):
+
+```json
+{"v": 1, "id": "3f2c…", "ts": 1765000000.0, "source": "backup", "type": "backup.failed", "severity": "critical",
+ "title": "Backup failed", "subject": "db1", "summary": "The copy did not pass its check.", "key": "backup:db",
+ "params": {}, "details": [["Size", "0 B"]], "links": [["Logs", "https://logs.example/backup"]],
+ "actions": [], "data": {}, "resolve": false}
+```
+
+  `severity`: `critical`, `warning`, `info`, `log`; `key` makes it a problem (the same key updates it); `resolve: true` ends the problem of this source and key (summary optional). `id` (letters, digits, `_`, `-`; made when missing) is sent as `Nats-Msg-Id`, so JetStream keeps a message sent twice once. Title, summary and detail labels may be English source texts with `%(name)s` from `params`, translated where they are shown.
+- Key-value buckets: `events_done` (the ids the application processed; kept as long as the stream keeps messages) and `events_fallback` (what the emergency path sent).
+
+#### Sources on NATS: `flaskspark.core.eventclient` and `flaskspark-event`
+```python
+from flaskspark.core import eventclient
+
+eventclient.send(eventclient.make("backup", "backup.failed", "Backup failed", severity="critical", key="backup:db"))
+eventclient.send(eventclient.make("backup", "backup.failed", "Backup failed", key="backup:db", resolve=True))
+# -> "nats" (published; what waited in the spool first), "gateway" (posted to the gateway) or "spooled"
+```
+
+```bash
+flaskspark-event send --source backup --type backup.failed --severity critical --title "Backup failed" \
+    --key backup:db --subject db1 --summary "The copy did not pass its check." --detail "Size=0 B" \
+    --link "Logs=https://logs.example/backup" --data '{"run": 7}'
+flaskspark-event send --source backup --type backup.failed --key backup:db --resolve
+flaskspark-event run --source backup --type backup.run --key backup:nightly --title "Nightly backup" \
+    -- /usr/local/bin/backup --all       # exit code passed on
+flaskspark-event flush                   # send what waits in the spool
+flaskspark-event spool                   # list it
+```
+
+- `send` prints `nats`, `gateway` or `spooled`; exit code 2 for an invalid event, 1 when it can't even be spooled.
+- `run` runs the command (its output passes through), then reports: failed (exit code ≠ 0) → an event of `--failed-severity` (default `critical`) with the exit code, start, duration and the last 20 lines of output (with `--key` a problem); succeeded → with `--key` the problem is resolved, without one an event of `--success-severity` (default `log`, `none`: nothing). It exits with the command's exit code.
+- The spool: one file per message in `EVENT_SPOOL_DIR` (default `$STATE_DIRECTORY/spool` under systemd, else `~/.local/state/flaskspark-event`), sent oldest first by the next `send`, `run` or `flush` (e.g. a timer with `flaskspark-event flush`). Only when NATS can't take an event and `EVENT_GATEWAY_URL` is set, it is posted to the gateway's generic endpoint first.
+- The stream must exist (the gateway or the application created it); before, events are spooled.
+
+| Variable | Meaning |
+| --- | --- |
+| `NATS_URL` | NATS servers, comma separated (default `nats://127.0.0.1:4222`) |
+| `NATS_EVENTS_USER`, `NATS_EVENTS_PASSWORD` | the NATS user of the source (without: anonymous) |
+| `EVENT_SOURCE` | default `--source` |
+| `EVENT_SPOOL_DIR` | the spool |
+| `EVENT_GATEWAY_URL`, `EVENT_GATEWAY_TOKEN` | optional: the gateway and the source's token, used when NATS is not reachable |
+
+#### The gateway: `flaskspark-event-gateway`
+An asyncio process: the HTTP side runs on aiohttp (already part of the extra `core`, the router and push services use it) in the same event loop as its NATS connection and the emergency path, so there are no worker threads or WSGI server between a request and NATS. Installed with `pip install "FlaskSpark[core]"`; it imports nothing of an application.
+
+| Endpoint | |
+| --- | --- |
+| `POST /events/<source>` | the token in `Authorization: Bearer <token>`, or `?token=<token>` |
+| `POST /events/<source>/<token>` | for sources that can't set a header |
+| `GET /health` | `200` while NATS is connected, else `503`; JSON: `nats`, `spool`, counters, the emergency path's state (no secrets) |
+
+- Each source has its own token; it is compared in constant time. No token, a wrong one or an unknown source: `401` (the same answer). A body over `EVENT_GATEWAY_MAX_BYTES`: `413`; not JSON or no valid event: `400`.
+- The body goes through the source's **adapter**; every event gets the source of the token, whatever it says itself. `202 {"accepted": n, "ids": [...], "spooled": n}` once the events are in the stream, or in the gateway's spool while NATS can't take them (flushed every 5 seconds once it can, in order). `503` only when the spool can't be written either.
+- Adapters (`EVENT_GATEWAY_ADAPTER_<SOURCE>`; default: the source's name when it is one of them, else `generic`):
+  - `generic`: our event JSON (one object or a list), e.g. from Home Assistant (`rest_command` with `Authorization: Bearer …`) or scripts.
+  - `alertmanager`: the Alertmanager webhook (version 4). One event per alert: type `labels.alertname`, title `annotations.summary` (else the alert name), summary `annotations.description`, subject `labels.instance` (else `job`), key the alert's `fingerprint`, severity from `labels.severity` (`critical`/`page`/`error` → critical, `warning` → warning, `info` → info, `none` → log; otherwise warning), the other labels as details, `generatorURL` as link; a `resolved` alert resolves its key.
+  - `proxmox`: a webhook target of Proxmox VE / Proxmox Backup Server notifications, method POST, URL `https://<gateway>/events/<source>` with the header `Authorization: Bearer <token>` (or the token in the path), this body:
+
+    ```json
+    {"title": "{{ escape title }}", "message": "{{ escape message }}", "severity": "{{ severity }}", "timestamp": {{ timestamp }}, "fields": {{ json fields }}}
+    ```
+
+    → type `fields.type` (e.g. `vzdump`, `replication`, `fencing`, `package-updates`), subject `fields.hostname`, summary the message, the other fields as details; severity `error` → critical, `warning` → warning, `notice`/`info` → info. These notifications have no «resolved», so the events have no key.
+  - `komodo`: a Komodo alert (an alerter with a custom endpoint): type `data.type`, title from it («ServerUnreachable» → «Server unreachable»), subject the resource's name, key `<target type>:<target id>:<alert type>`, severity from `level` (`CRITICAL`, `WARNING`; `OK` → info), the alert's data as details; `resolved: true` (or level `OK`) resolves the key.
+- Logs go to stderr (journald under systemd); under a unit with `Type=notify` it sends `READY=1`, `WATCHDOG=1` (while its loop runs, NATS or not) and `STOPPING=1`. `flaskspark-event-gateway --check` prints the configuration it read (sources with their adapters, no tokens) and exits.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `EVENT_GATEWAY_HOST`, `EVENT_GATEWAY_PORT` | `0.0.0.0`, `8190` | where it listens (put TLS in front, e.g. a reverse proxy) |
+| `EVENT_GATEWAY_TOKEN_<SOURCE>` | | a source and its token, e.g. `EVENT_GATEWAY_TOKEN_ALERTMANAGER`; the source is the rest of the name in lower case |
+| `EVENT_GATEWAY_ADAPTER_<SOURCE>` | see above | the source's adapter |
+| `EVENT_GATEWAY_TOKENS_FILE` | | more sources, one per line `<source> <token> [<adapter>]` (`#` comments; for names with `-`) |
+| `EVENT_GATEWAY_MAX_BYTES` | `262144` | largest body |
+| `EVENT_GATEWAY_STREAM` | `EVENTS` | the stream |
+| `EVENT_GATEWAY_STREAM_MAX_AGE_DAYS`, `EVENT_GATEWAY_STREAM_MAX_BYTES` | `7`, `1073741824` | its limits when the gateway creates it |
+| `EVENT_GATEWAY_CONSUMER` | `notifications` | the application's consumer the emergency path watches |
+| `EVENT_GATEWAY_SPOOL_DIR` | `$STATE_DIRECTORY/spool`, else `~/.local/state/flaskspark-event-gateway/spool` | events kept while NATS is away |
+| `EVENT_GATEWAY_FALLBACK_AFTER` | `300` | seconds a critical event may wait for the application |
+| `EVENT_GATEWAY_FALLBACK_CHECK` | `30` | seconds between two looks |
+| `EVENT_GATEWAY_FALLBACK_MAX_AGE` | `86400` | older events are left to the application |
+| `EVENT_GATEWAY_LANGUAGE` | `en` | language of the emergency messages (the core's catalogue: `en`, `de`) |
+| `EVENT_GATEWAY_NTFY_URL`, `EVENT_GATEWAY_NTFY_TOPIC`, `EVENT_GATEWAY_NTFY_TOKEN` | | the emergency ntfy server, topic and access token (optional) |
+| `EVENT_GATEWAY_SMTP_HOST`, `EVENT_GATEWAY_SMTP_PORT`, `EVENT_GATEWAY_SMTP_SECURITY` | `465` (`587` unless `ssl`), `ssl` | the emergency SMTP server (`ssl`, `starttls` or `none`) |
+| `EVENT_GATEWAY_SMTP_USER`, `EVENT_GATEWAY_SMTP_PASSWORD`, `EVENT_GATEWAY_SMTP_FROM` | sender: the user | its sign-in (optional) and sender |
+| `EVENT_GATEWAY_MAIL_TO` | | the emergency recipient |
+| `NATS_URL`, `NATS_GATEWAY_USER`, `NATS_GATEWAY_PASSWORD`, `NATS_REPLICAS`, `NATS_ENV_FILE` | | NATS (`flaskspark.core.bus`; user `gateway`) |
+
+```ini
+# /etc/systemd/system/flaskspark-event-gateway.service
+[Unit]
+Description=flaskspark-event-gateway
+After=network-online.target
+
+[Service]
+Type=notify
+WatchdogSec=60
+DynamicUser=yes
+StateDirectory=flaskspark-event-gateway
+EnvironmentFile=/etc/flaskspark-event-gateway.env
+ExecStart=/opt/gateway/.venv/bin/flaskspark-event-gateway
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+#### The emergency path
+Every `EVENT_GATEWAY_FALLBACK_CHECK` seconds each gateway looks at the application's consumer (`EVENTS` / `notifications`): the messages after its ack floor that are older than `EVENT_GATEWAY_FALLBACK_AFTER` wait too long (without the consumer every message does: the application is gone or never took the stream). Of those it sends the **critical** ones that are not `resolve`, not older than `EVENT_GATEWAY_FALLBACK_MAX_AGE` and not processed by the application (bucket `events_done`).
+
+- **Where**: to the fixed address of the gateway's own configuration (`EVENT_GATEWAY_NTFY_*`, `EVENT_GATEWAY_SMTP_*` and `EVENT_GATEWAY_MAIL_TO`), never to the application's subscriptions: they live in its database, which may be what is down. ntfy first, when its `/v1/health` says it is healthy; else, or when sending fails, mail. Without either the emergency path is off (logged at the start).
+- **How**: rendered as the application does (`eventlog.render`, kinds `ntfy` and `mail`, in `EVENT_GATEWAY_LANGUAGE`), with the line «Sent by the event gateway: the application has not processed this event for N minutes.» and the tag `sos`. The severity is the one in the message: severities an admin set in the application don't apply here.
+- **Once**, whatever the number of gateways: a gateway claims an event by creating its key in `events_fallback` (create only: one wins), then writes `{state: "sent", via, ts}`. When neither ntfy nor mail could send it, the key is removed and the next look tries again; a claim of a gateway that died while sending is taken over after two minutes.
+- **Later**: the application still processes the events when it catches up and sends them the normal way; the stored event says what the emergency path did in `data["fallback"]` (`{ts, via}`), so a page can show it.
+
+#### The intake in the application
+```yaml
+notifications:
+  enabled: true
+  intake:
+    enabled: true              # off by default
+    stream: EVENTS             # created when missing, with these limits:
+    max_age_days: 7
+    max_bytes: 1073741824
+    consumer: notifications    # the durable consumer (the gateway watches it under this name)
+    sources:                   # per source: the area of its events, and whether its actions may run automatically
+      monitoring: {area: ops}
+      home: {area: home, auto_actions: true}
+```
+
+- The source of an event is the second token of its subject, whatever the message says; the area comes from `sources` (none: only admins see and get it); a message's own area and user are ignored. A message's actions keep `auto` only with `auto_actions: true` for its source.
+- A message is acked after it was processed (stored and handed to the subscriptions); a failure comes again after a growing pause, a message that is no valid event is dropped with a log line. The id of every processed event goes into `events_done`; a message delivered again (after a crash between processing and ack, or the same event published twice) is acked without processing it again.
+- The service's heartbeat shows `intake` (processed, duplicates, invalid, failed, ready, error). It sets the intake up in a task of its own and tries again until it works, so the deliveries never wait for it.
+
+#### NATS users of the event stream
+- `gateway`: publish `events.>`; the stream `EVENTS` (`$JS.API.STREAM.INFO.EVENTS`, `$JS.API.STREAM.CREATE.EVENTS`, `$JS.API.STREAM.MSG.GET.EVENTS`, `$JS.API.CONSUMER.INFO.EVENTS.notifications`); the buckets `events_fallback` (read, create, write) and `events_done` (read); subscribe `_INBOX.gateway.>`.
+- Sources (`NATS_EVENTS_USER`, one user per source is best): publish `events.<source>` only; subscribe `_INBOX.events.>` (the JetStream acknowledgement).
+- `notify` with the intake: the stream `EVENTS` (info, create, its consumer `notifications`: `$JS.API.CONSUMER.*.EVENTS.notifications`, `$JS.API.CONSUMER.MSG.NEXT.EVENTS.notifications`, acks `$JS.ACK.EVENTS.notifications.>`), the bucket `events_done` (read, write, create) and `events_fallback` (read).
+
 ### Guardian
 With `guardian: {enabled: true}` the guardian service runs every check every `interval` seconds and notifies (straight to the channels, not through the queue) about new, lasting and resolved findings. The core checks NATS, the services (no live instance for `service_grace` seconds) and, with the notifications service, the queue; a module adds checks with `Module.guard_checks()`: subclasses of `GuardCheck` (`flaskspark.core.services.guardian`) with `run(ctx)` returning `Finding`s (`Finding(key, level, title, message, grace=0, params={})`: title and message are English source texts with `%(name)s` from `params`, a param whose name ends in `label` is a source text too; the guardian sends them in the application's language, the status tile shows them in the visitor's), optional `react()` and `DEFAULTS` (settings, overridable in the `guardian` section). Its settings: `interval` (30), `reminder_critical_minutes` (30), `reminder_warning_minutes` (240), `failing_minutes` (5), `nats_grace` (60), `service_grace` (120), `notify_stuck_minutes` (5). After each run the status tiles reload.
 
@@ -2189,6 +2347,7 @@ Each service connects as its own NATS user (`NATS_<USER>_USER` / `_PASSWORD`; th
 | Job queue: submitting | publish `job.<kind>.>` (and the JetStream acknowledgement) |
 | Job queue: working | the stream `JOBS` (create/update, its consumers `<kind>-p1..3`, `$JS.API.CONSUMER.MSG.NEXT.JOBS.<kind>-p*`, acks) and the bucket `jobs_done` |
 | Live data (`push`) | subscribe `ev.>` and the modules' `PUSH_TOPICS` |
+| Event stream (`gateway`, the sources, `notify` with the intake) | see [NATS users of the event stream](#nats-users-of-the-event-stream) |
 
 `NATS_REPLICAS` sets the copies of the streams and buckets the core creates.
 
