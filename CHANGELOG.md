@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-13
+
 ### Added
 - The event log (`flaskspark.core.eventlog`): events of every source in one form (source, type, subject, severity,
   key, texts, details, links, actions, area), stored in `core_events` with status (open, acknowledged, resolved; the
