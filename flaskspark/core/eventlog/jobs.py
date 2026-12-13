@@ -239,7 +239,7 @@ def overview(now: float | None = None, url: str | None = None, with_history: boo
         for source, subject, _ts in latest:
             row = s.scalars(db.select(EventRow).where(EventRow.type == RUN_TYPE, EventRow.source == source,
                                                       EventRow.subject == subject)
-                            .order_by(db.desc(EventRow.ts)).limit(1)).first()
+                            .order_by(db.desc(EventRow.last_ts)).limit(1)).first()
             lasts[(source, subject)] = _run(row) if row is not None else None
     for key, last in lasts.items():
         found[key] = Job(source=key[0], subject=key[1], last=last, area=last.area if last else None)

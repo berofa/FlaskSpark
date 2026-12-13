@@ -557,6 +557,18 @@ def run_event(source: str, type_: str, result: dict, name: str = "", key: str | 
                 summary=N_("Finished after %(duration)s."), params=params, details=details, data=data)
 
 
+def run_events(source: str, type_: str, result: dict, name: str = "", key: str | None = None, subject: str = "",
+               failed_severity: str = CRITICAL, success_severity: str = LOG) -> list[dict]:
+    """The messages of a finished run (`flaskspark-event run`): run_event(), and for a good run with a key also the
+    run itself (success_severity, without the key), so the run is counted (flaskspark.core.eventlog.jobs)."""
+    first = run_event(source, type_, result, name=name, key=key, subject=subject, failed_severity=failed_severity,
+                      success_severity=success_severity)
+    msgs = [first] if first is not None else []
+    if key and result["exit_code"] == 0 and success_severity != "none":
+        msgs.append(run_event(source, type_, result, name=name, subject=subject, success_severity=success_severity))
+    return msgs
+
+
 # --- the command line -----------------------------------------------------------------------------------------------------
 def _pair(text: str) -> tuple[str, str]:
     if "=" not in text:
@@ -613,7 +625,7 @@ def parser(dashed: bool = False) -> argparse.ArgumentParser:
     common(r, title_required=False)
     r.add_argument("--failed-severity", default=CRITICAL, choices=SEVERITIES)
     r.add_argument("--success-severity", default=LOG, choices=(*SEVERITIES, "none"),
-                   help="without --key: the event of a successful run (default log, none: no event)")
+                   help="the event of a successful run (default log, none: no event; with --key besides the resolve)")
     r.add_argument("cmd", nargs="*" if dashed else argparse.REMAINDER, help="-- the command and its arguments")
 
     sub.add_parser("flush", help="send what waits in the spool")
@@ -684,9 +696,9 @@ def main(argv: list[str] | None = None) -> int:
             print("run: the command is missing (after --)", file=sys.stderr)
             return 2
         result = run_command(cmd)
-        msg = run_event(args.source, args.type_, result, name=args.title or "", key=args.key, subject=args.subject,
-                        failed_severity=args.failed_severity, success_severity=args.success_severity)
-        if msg is not None:
+        for msg in run_events(args.source, args.type_, result, name=args.title or "", key=args.key,
+                              subject=args.subject, failed_severity=args.failed_severity,
+                              success_severity=args.success_severity):
             print(f"flaskspark-event: {send(msg, spool)}", file=sys.stderr)
         return result["exit_code"]
     except InvalidEvent as exc:

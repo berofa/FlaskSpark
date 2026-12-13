@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file.
   and resolved by the next run; command line `jobs list|set`.
 
 ### Fixed
+- `flaskspark-event run --key`: a good run is reported as a run too (besides resolving the problem), so it counts.
 - `flaskspark-event run|serve`: everything after `--` is the command; options may also follow the subject (they
   were taken as part of the command).
 

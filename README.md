@@ -2230,7 +2230,7 @@ flaskspark-event serve host.shutdown -- /usr/local/bin/handler          # answer
   for these subjects (`allow_responses` for `serve`).
 
 - `send` prints `nats`, `gateway` or `spooled`; exit code 2 for an invalid event, 1 when it can't even be spooled.
-- `run` runs the command (its output passes through), then reports: failed (exit code ≠ 0) → an event of `--failed-severity` (default `critical`) with the exit code, start, duration and the last 20 lines of output (with `--key` a problem); succeeded → with `--key` the problem is resolved, without one an event of `--success-severity` (default `log`, `none`: nothing). It exits with the command's exit code.
+- `run` runs the command (its output passes through), then reports: failed (exit code ≠ 0) → an event of `--failed-severity` (default `critical`) with the exit code, start, duration and the last 20 lines of output (with `--key` a problem); succeeded → an event of `--success-severity` (default `log`, `none`: nothing), with `--key` besides resolving the problem (so the run counts, e.g. for the [jobs](#incidents-maintenance-verified-resolve)). It exits with the command's exit code.
 - The spool: one file per message in `EVENT_SPOOL_DIR` (default `$STATE_DIRECTORY/spool` under systemd, else `~/.local/state/flaskspark-event`), sent oldest first by the next `send`, `run` or `flush` (e.g. a timer with `flaskspark-event flush`). Only when NATS can't take an event and `EVENT_GATEWAY_URL` is set, it is posted to the gateway's generic endpoint first.
 - The stream must exist (the gateway or the application created it); before, events are spooled.
 
