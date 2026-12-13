@@ -91,6 +91,16 @@ def main(argv: list[str] | None = None) -> None:
     m_end.add_argument("--all", action="store_true")
     m_end.add_argument("--by", default="cli")
     maint_sub.add_parser("list", help="the active ones")
+    jobs_p = sub.add_parser("jobs", help="the jobs whose runs are events: schedules, missing runs")
+    jobs_sub = jobs_p.add_subparsers(dest="jobs_command", required=True)
+    jobs_sub.add_parser("list", help="every job with its schedule and last run")
+    j_set = jobs_sub.add_parser("set", help="set a job's schedule (empty: none)")
+    j_set.add_argument("source")
+    j_set.add_argument("subject")
+    j_set.add_argument("schedule", help='e.g. "every 5m", "03:20", "mon-fri 08:00"; "" for none')
+    j_set.add_argument("--grace", type=int, help="minutes a run may come late")
+    j_set.add_argument("--label", default="")
+    j_set.add_argument("--by", default="cli")
     words = list(sys.argv[1:] if argv is None else argv)
     if words and not words[0].startswith("-") and words[0] not in sub.choices:
         commands = module_commands(config.load())
@@ -148,6 +158,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(_data(args, cfg))
     elif args.command == "maintenance":
         sys.exit(_maintenance(args))
+    elif args.command == "jobs":
+        sys.exit(_jobs(args))
 
 
 def module_commands(cfg) -> dict:
@@ -329,6 +341,29 @@ def _maintenance(args) -> int:
     for m in found:
         print(show(m))
     print(f"{len(found)} active.")
+    return 0
+
+
+def _jobs(args) -> int:
+    """jobs list|set: the schedules in the database (the notifications service reports missing runs)."""
+    from datetime import datetime
+
+    from .eventlog import jobs
+
+    if args.jobs_command == "set":
+        try:
+            jobs.set_schedule(args.source, args.subject, args.schedule, args.grace, args.label, by=args.by)
+        except jobs.ScheduleError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+    for job in jobs.overview():
+        if args.jobs_command == "set" and (job.source, job.subject) != (args.source, args.subject):
+            continue
+        last = datetime.fromtimestamp(job.last.started).strftime("%Y-%m-%d %H:%M") if job.last else "-"
+        state = "MISSING" if job.missing else ("failed" if job.last and not job.last.ok else "ok")
+        grace = f", grace {job.grace_minutes} min" if job.grace_minutes is not None else ""
+        print(f"{job.source}/{job.subject}: {job.schedule or 'no schedule'}{grace}; last {last} ({state}); "
+              f"{job.runs} runs, {job.failures} failed in {jobs.STATS_DAYS} days")
     return 0
 
 

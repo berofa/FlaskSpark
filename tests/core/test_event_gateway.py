@@ -109,6 +109,18 @@ def test_a_failed_run_is_a_problem_and_a_good_one_resolves_it():
     assert missing["exit_code"] == 127
 
 
+def test_a_good_run_with_a_key_is_a_run_too():
+    """The jobs (flaskspark.core.eventlog.jobs) count the runs: a good run resolves the problem and is reported."""
+    good = eventclient.run_command(["true"], echo=io.StringIO())
+    msgs = eventclient.run_events("backup", "job.run", good, key="backup:nightly", subject="backup")
+    assert [(m["resolve"], m["key"], m["severity"]) for m in msgs] == [(True, "backup:nightly", "info"),
+                                                                       (False, None, "log")]
+    assert msgs[1]["subject"] == "backup" and msgs[1]["data"]["duration"] >= 0
+    assert len(eventclient.run_events("backup", "job.run", good, key="k", success_severity="none")) == 1
+    failed = eventclient.run_command(["false"], echo=io.StringIO())
+    assert [m["severity"] for m in eventclient.run_events("backup", "job.run", failed, key="k")] == ["critical"]
+
+
 def test_run_texts_are_translated_where_they_are_shown():
     from flaskspark.core.eventlog import Event, render
 

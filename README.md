@@ -2162,6 +2162,15 @@ channels.register(channels.ChannelKind(
   action settings into the NATS bucket `event_actions` (key per source, `_all` for rules without one; its user needs
   `$KV.event_actions.>` and the JetStream API), so a source that acts on its own (e.g. shuts a host down at night)
   decides like the application, also while the application is down (`flaskspark-event kv … --cache`).
+- **Jobs** (`eventlog.jobs`, `core_event_jobs`): scripts and timers report every run as an event of type `job.run`
+  (subject = the job's name, `data` with `started` and `duration`; a failed run as a warning or critical with a key,
+  e.g. `flaskspark-event run`). `jobs.overview()` lists every job with its last run, last good run, runs, failures
+  and durations of the last 30 days; `jobs.runs(source, subject)` its runs. An admin sets a schedule per job
+  (`jobs.set_schedule(source, subject, schedule, grace_minutes, label, by)`; `every 5m`, `every 2h`, `03:20`,
+  `03:20, 15:20`, `mon-fri 08:00`); the notifications service checks every minute and reports a missing run as a
+  warning `job.missed` (source `jobs`), resolved by the next run. Grace: default one interval, for daily times 60
+  minutes; the run's event comes at its end, so the grace covers its duration. Command line `<app> jobs list | set
+  <source> <subject> <schedule> [--grace] [--label]`.
 
 ### Event gateway
 Events from outside the application (monitoring, hypervisors, container managers, home automation, cron jobs on other hosts) go into one JetStream stream, and the application's notifications service takes them from there into the [event log](#event-log). Three parts:
@@ -2221,7 +2230,7 @@ flaskspark-event serve host.shutdown -- /usr/local/bin/handler          # answer
   for these subjects (`allow_responses` for `serve`).
 
 - `send` prints `nats`, `gateway` or `spooled`; exit code 2 for an invalid event, 1 when it can't even be spooled.
-- `run` runs the command (its output passes through), then reports: failed (exit code ≠ 0) → an event of `--failed-severity` (default `critical`) with the exit code, start, duration and the last 20 lines of output (with `--key` a problem); succeeded → with `--key` the problem is resolved, without one an event of `--success-severity` (default `log`, `none`: nothing). It exits with the command's exit code.
+- `run` runs the command (its output passes through), then reports: failed (exit code ≠ 0) → an event of `--failed-severity` (default `critical`) with the exit code, start, duration and the last 20 lines of output (with `--key` a problem); succeeded → an event of `--success-severity` (default `log`, `none`: nothing), with `--key` besides resolving the problem (so the run counts, e.g. for the [jobs](#incidents-maintenance-verified-resolve)). It exits with the command's exit code.
 - The spool: one file per message in `EVENT_SPOOL_DIR` (default `$STATE_DIRECTORY/spool` under systemd, else `~/.local/state/flaskspark-event`), sent oldest first by the next `send`, `run` or `flush` (e.g. a timer with `flaskspark-event flush`). Only when NATS can't take an event and `EVENT_GATEWAY_URL` is set, it is posted to the gateway's generic endpoint first.
 - The stream must exist (the gateway or the application created it); before, events are spooled.
 
