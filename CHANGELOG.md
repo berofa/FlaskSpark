@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `flaskspark-event-watch` (`flaskspark.core.gateway.watch`): the watch off site expects the services' heartbeats over
+  NATS and raises the alarm over its own ntfy or mail when they stop (reminders, one message when they are back).
 - Jobs in the event log (`flaskspark.core.eventlog.jobs`, table `core_event_jobs`): the runs of a job (`job.run`
   events) with their figures, a schedule per job, a missing run reported as `job.missed` by the notifications service
   and resolved by the next run; command line `jobs list|set`.

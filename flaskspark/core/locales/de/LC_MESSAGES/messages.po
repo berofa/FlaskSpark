@@ -2028,3 +2028,24 @@ msgstr "Fällig %(expected)s (%(schedule)s), der letzte Lauf begann %(last)s."
 
 msgid "Ran again: %(time)s."
 msgstr "Wieder gelaufen: %(time)s."
+
+msgid "No sign of life: %(name)s"
+msgstr "Kein Lebenszeichen: %(name)s"
+
+msgid "No heartbeat of %(services)s for %(minutes)s minutes (the last %(last)s)."
+msgstr "Kein Herzschlag von %(services)s seit %(minutes)s Minuten (der letzte %(last)s)."
+
+msgid "Still no sign of life: %(name)s"
+msgstr "Weiterhin kein Lebenszeichen: %(name)s"
+
+msgid "No heartbeat of %(services)s since %(since)s."
+msgstr "Kein Herzschlag von %(services)s seit %(since)s."
+
+msgid "Sign of life again: %(name)s"
+msgstr "Wieder ein Lebenszeichen: %(name)s"
+
+msgid "All heartbeats are back (silent since %(since)s)."
+msgstr "Alle Herzschläge sind zurück (still seit %(since)s)."
+
+msgid "Sent by the watch off site."
+msgstr "Gesendet vom Wächter ausser Haus."
