@@ -2149,7 +2149,7 @@ script ──flaskspark-event────────┼──> stream EVENTS (e
 ```
 
 #### The stream
-- Stream `EVENTS`, subjects `events.<source>` (one per source: NATS permissions can give each source its own subject), retention by limits: 7 days and 1 GiB (the oldest go first), file storage, `NATS_REPLICAS` copies, duplicate window one hour. Created when missing by the gateway and by the intake (an existing stream is left as it is).
+- Stream `EVENTS`, subjects `events.<source>` (one per source: NATS permissions can give each source its own subject), retention by limits: 7 days and 1 GiB (the oldest go first), file storage, `NATS_REPLICAS` copies, duplicate window one hour (the adapters of the gateway derive a message's id from its content, so a source may post the same webhook to every gateway and it is stored once). Created when missing by the gateway and by the intake (an existing stream is left as it is).
 - A message is an event as JSON (`eventclient.make()`, checked by `eventclient.validate()`; at most 256 KiB):
 
 ```json

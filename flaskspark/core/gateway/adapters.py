@@ -36,6 +36,13 @@ def _iso_ts(value) -> float | None:
         return None
 
 
+def content_id(source: str, *parts) -> str:
+    """The id of a message from what it says: a source may post the same webhook to several gateways, JetStream keeps
+    one message per id (its duplicate window), so the same notification is stored once."""
+    raw = json.dumps([source, *parts], sort_keys=True, default=str, separators=(",", ":"))
+    return hashlib.sha256(raw.encode()).hexdigest()[:32]
+
+
 def generic(body, source: str) -> list[dict]:
     """Our own event JSON: an object or a list of objects."""
     items = body if isinstance(body, list) else [body]
@@ -77,7 +84,9 @@ def alertmanager(body, source: str) -> list[dict]:
         data = {"labels": labels, "annotations": notes, "starts_at": alert.get("startsAt"),
                 "ends_at": alert.get("endsAt"), "receiver": body.get("receiver")}
         resolved = str(alert.get("status") or body.get("status") or "").lower() == "resolved"
-        out.append({"type": name, "title": notes.get("summary") or name, "severity": alert_severity(labels),
+        out.append({"id": content_id(source, key, resolved, alert.get("startsAt"),
+                                     alert.get("endsAt") if resolved else None),
+                    "type": name, "title": notes.get("summary") or name, "severity": alert_severity(labels),
                     "key": str(key), "subject": subject, "summary": notes.get("description") or "",
                     "details": details, "links": links, "data": data, "resolve": resolved,
                     "ts": (_iso_ts(alert.get("endsAt")) if resolved else _iso_ts(alert.get("startsAt"))) or None})
@@ -102,7 +111,8 @@ def proxmox(body, source: str) -> list[dict]:
     details = [[str(k), str(v)] for k, v in sorted(fields.items()) if k not in ("type", "hostname")
                and isinstance(v, (str, int, float))]
     title = str(body.get("title") or "").strip() or kind
-    return [{"type": kind, "title": title, "severity": PROXMOX_SEVERITIES.get(str(body.get("severity")).lower(),
+    return [{"id": content_id(source, body), "type": kind, "title": title,
+             "severity": PROXMOX_SEVERITIES.get(str(body.get("severity")).lower(),
                                                                                 WARNING),
              "subject": str(fields.get("hostname") or ""), "summary": str(body.get("message") or ""),
              "details": details, "data": {"fields": fields}, "ts": ts}]
@@ -136,7 +146,8 @@ def komodo(body, source: str) -> list[dict]:
         ts = float(body.get("resolved_ts") if resolved and body.get("resolved_ts") else body.get("ts")) / 1000
     except (TypeError, ValueError):
         ts = None
-    return [{"type": kind, "title": words(kind), "severity": KOMODO_LEVELS.get(level, WARNING), "key": key,
+    return [{"id": content_id(source, key, resolved, body.get("ts"), body.get("resolved_ts") if resolved else None),
+             "type": kind, "title": words(kind), "severity": KOMODO_LEVELS.get(level, WARNING), "key": key,
              "subject": str(inner.get("name") or target.get("id") or ""), "details": details[:50],
              "data": {"target": target, "alert": alert, "level": body.get("level")}, "resolve": resolved,
              "ts": ts}]

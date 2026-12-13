@@ -705,3 +705,20 @@ def test_the_gateway_command_checks_its_configuration(monkeypatch, capsys, tmp_p
     finally:
         bus.ENV_FILE = None
         i18n.reset()
+
+
+def test_the_same_webhook_gives_the_same_ids_so_several_gateways_store_it_once():
+    """A source may post to every gateway: JetStream keeps a message id once (duplicate window), so the adapters
+    derive the id from the content, and a change (resolved, another start) gives a new one."""
+    first = [m["id"] for m in adapters.alertmanager(ALERTMANAGER, "alertmanager")]
+    again = [m["id"] for m in adapters.alertmanager(json.loads(json.dumps(ALERTMANAGER)), "alertmanager")]
+    assert first == again and len(set(first)) == len(first) and all(first)
+    assert adapters.alertmanager(ALERTMANAGER, "other")[0]["id"] != first[0]  # per source
+    assert adapters.proxmox(PROXMOX, "proxmox")[0]["id"] == adapters.proxmox(dict(PROXMOX), "proxmox")[0]["id"]
+    assert adapters.proxmox({**PROXMOX, "timestamp": 1}, "proxmox")[0]["id"] != adapters.proxmox(PROXMOX,
+                                                                                                 "proxmox")[0]["id"]
+    alert = {"ts": 1700000000000, "resolved": False, "level": "CRITICAL", "target": {"type": "Server", "id": "s1"},
+             "data": {"type": "ServerUnreachable", "data": {"id": "s1", "name": "web"}}}
+    opened = adapters.komodo(alert, "komodo")[0]["id"]
+    assert opened == adapters.komodo(dict(alert), "komodo")[0]["id"]
+    assert adapters.komodo({**alert, "resolved": True, "resolved_ts": 1700000100000}, "komodo")[0]["id"] != opened

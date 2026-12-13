@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Event gateway: the adapters (Alertmanager, Proxmox, Komodo) derive a message's id from its content, so a source
+  may post the same webhook to several gateways and the stream keeps it once.
+
 ## [1.3.0] - 2026-12-13
 
 ### Added
