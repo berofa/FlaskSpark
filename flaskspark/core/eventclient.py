@@ -582,7 +582,8 @@ def _json_object(text: str) -> dict:
     return found
 
 
-def parser() -> argparse.ArgumentParser:
+def parser(dashed: bool = False) -> argparse.ArgumentParser:
+    """dashed: the command came after "--" already (main()), the options may then follow the positionals."""
     p = argparse.ArgumentParser(prog="flaskspark-event",
                                 description="Send events into the application's event stream (NATS JetStream); kept "
                                             "in a local spool while NATS is not reachable.")
@@ -613,7 +614,7 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("--failed-severity", default=CRITICAL, choices=SEVERITIES)
     r.add_argument("--success-severity", default=LOG, choices=(*SEVERITIES, "none"),
                    help="without --key: the event of a successful run (default log, none: no event)")
-    r.add_argument("cmd", nargs=argparse.REMAINDER, help="-- the command and its arguments")
+    r.add_argument("cmd", nargs="*" if dashed else argparse.REMAINDER, help="-- the command and its arguments")
 
     sub.add_parser("flush", help="send what waits in the spool")
     sub.add_parser("spool", help="list what waits in the spool")
@@ -630,12 +631,21 @@ def parser() -> argparse.ArgumentParser:
     v.add_argument("subject")
     v.add_argument("--queue", default="", help="a queue group (one of several instances answers)")
     v.add_argument("--timeout", type=float, default=60.0, help="seconds the command may take")
-    v.add_argument("cmd", nargs=argparse.REMAINDER, help="-- the command: the request on stdin, the answer on stdout")
+    v.add_argument("cmd", nargs="*" if dashed else argparse.REMAINDER, help="-- the command: the request on stdin, the answer on stdout")
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parser().parse_args(argv)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # everything after the first "--" is the command of run/serve; the options before it in any order (argparse's
+    # REMAINDER would take options after a positional as part of the command)
+    command = None
+    if "--" in argv:
+        at = argv.index("--")
+        argv, command = argv[:at], argv[at + 1:]
+    args = parser(dashed=command is not None).parse_args(argv)
+    if command is not None and hasattr(args, "cmd"):
+        args.cmd = command
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING,
                         format="%(levelname)s %(name)s: %(message)s")
     spool = Spool()

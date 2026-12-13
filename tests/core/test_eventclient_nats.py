@@ -89,3 +89,16 @@ def test_kv_request_and_serve_on_nats(nats_url, monkeypatch, tmp_path, capsys):
         return json.loads(answer)
 
     assert asyncio.run(main()) == {"ok": True, "host": "web1"}
+
+
+def test_options_after_the_subject_do_not_become_the_command(monkeypatch):
+    seen = {}
+
+    async def serve(subject, cmd, queue="", timeout=60.0, environ=None, stop=None):
+        seen.update(subject=subject, cmd=cmd, timeout=timeout)
+
+    monkeypatch.setattr(eventclient, "serve", serve)
+    assert eventclient.main(["serve", "a.b", "--timeout", "5", "--", "/bin/handler", "--flag"]) == 0
+    assert seen == {"subject": "a.b", "cmd": ["/bin/handler", "--flag"], "timeout": 5.0}
+    assert eventclient.main(["serve", "--timeout", "7", "a.b", "--", "/bin/handler"]) == 0
+    assert seen == {"subject": "a.b", "cmd": ["/bin/handler"], "timeout": 7.0}

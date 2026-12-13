@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- `flaskspark-event run|serve`: everything after `--` is the command; options may also follow the subject (they
+  were taken as part of the command).
+
 ## [1.4.0] - 2026-12-13
 
 ### Added
