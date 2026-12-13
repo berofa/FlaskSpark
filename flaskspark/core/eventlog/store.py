@@ -1,4 +1,7 @@
-"""The event log in the database (core_events, core_event_severities; flaskspark.core.eventlog)."""
+"""The event log in the database (core_events, core_event_severities; flaskspark.core.eventlog).
+
+Every change tells the browsers «eventlog changed» (flaskspark.core.events: ev.all.eventlog, without content: a page
+asks again for what its user may see)."""
 
 from __future__ import annotations
 
@@ -6,13 +9,14 @@ import logging
 import time
 from dataclasses import dataclass
 
-from .. import db
+from .. import db, events
 from .model import ACKNOWLEDGED, ACTIVE, NONE, OPEN, RESOLVED, SEVERITIES, Event, EventError, more_severe
 
 log = logging.getLogger(__name__)
 
 # How long resolved events and events without a key stay (days); config.yaml `eventlog.retention_days` per severity.
 RETENTION_DAYS = {"critical": 730, "warning": 365, "info": 90, "log": 30}
+TOPIC = "eventlog"  # events.emit topic: ev.all.eventlog
 PRUNE_EVERY = 3600.0  # seconds: report() prunes at most this often per process
 _last_prune = 0.0
 
@@ -34,6 +38,11 @@ def _model():
     from ..models import EventRow
 
     return EventRow
+
+
+def changed() -> None:
+    """Tell the browsers that the event log changed (never blocks or raises; nothing without NATS)."""
+    events.emit(TOPIC)
 
 
 def to_event(row) -> Event:
@@ -59,13 +68,14 @@ def set_severity(source: str, type_: str, severity: str | None, user_id: int | N
     with _session(url) as s:
         row = s.get(EventSeverity, (source, type_))
         if severity is None:
-            if row:
-                s.delete(row)
-            return
-        if row is None:
+            if row is None:
+                return
+            s.delete(row)
+        elif row is None:
             s.add(EventSeverity(source=source, type=type_, severity=severity, user_id=user_id))
         else:
             row.severity, row.user_id, row.changed = severity, user_id, time.time()
+    changed()
 
 
 def severities(url: str | None = None) -> dict[tuple[str, str], str]:
@@ -115,6 +125,7 @@ def report(event: Event, resolved: bool = False, cfg=None, url: str | None = Non
             s.add(row)
             s.flush()
             stored, created, escalated = to_event(row), True, False
+    changed()
     _maybe_prune(cfg, url)
     return Reported(stored, created, escalated)
 
@@ -134,7 +145,9 @@ def resolve(source: str, key: str, summary: str | None = None, params: dict | No
         if summary is not None:
             row.summary, row.params = summary, {**row.params, **(params or {})}
         s.flush()
-        return to_event(row)
+        event = to_event(row)
+    changed()
+    return event
 
 
 def acknowledge(event_id: str, user_id: int | None = None, url: str | None = None) -> Event | None:
@@ -144,10 +157,13 @@ def acknowledge(event_id: str, user_id: int | None = None, url: str | None = Non
         row = s.get(EventRow, event_id)
         if row is None:
             return None
-        if row.status == OPEN:
-            row.status, row.acknowledged_ts, row.acknowledged_by = ACKNOWLEDGED, time.time(), user_id
+        if row.status != OPEN:
+            return to_event(row)
+        row.status, row.acknowledged_ts, row.acknowledged_by = ACKNOWLEDGED, time.time(), user_id
         s.flush()
-        return to_event(row)
+        event = to_event(row)
+    changed()
+    return event
 
 
 def get(event_id: str, url: str | None = None) -> Event | None:
@@ -156,28 +172,36 @@ def get(event_id: str, url: str | None = None) -> Event | None:
         return to_event(row) if row else None
 
 
-def query(*, source: str | None = None, type_: str | None = None, severities: tuple[str, ...] | None = None,
-          status: tuple[str, ...] | None = None, areas: list[str | None] | None = None, since: float | None = None,
-          until: float | None = None, parent_id: str | None = None, top_level: bool = False, limit: int = 100,
+def _in_areas(EventRow, areas: list[str | None]):
+    """The condition «in one of these areas» (None in the list: without an area)."""
+    named = [a for a in areas if a is not None]
+    cond = EventRow.area.in_(named) if named else None
+    if None in areas:
+        cond = EventRow.area.is_(None) if cond is None else db.or_(cond, EventRow.area.is_(None))
+    return cond if cond is not None else db.literal(False)
+
+
+def query(*, source: str | None = None, type_: str | None = None, subject: str | None = None,
+          severities: tuple[str, ...] | None = None, status: tuple[str, ...] | None = None,
+          areas: list[str | None] | None = None, since: float | None = None, until: float | None = None,
+          parent_id: str | None = None, top_level: bool = False, limit: int = 100, offset: int = 0,
           url: str | None = None) -> list[Event]:
-    """Events, newest first. areas: only these (None in it: the events without an area); top_level: no events that
-    belong to an incident."""
+    """Events, newest first. subject: its subject contains this (any case); areas: only these (None in it: the events
+    without an area); top_level: no events that belong to an incident; offset: skip that many (pages)."""
     EventRow = _model()
     q = db.select(EventRow)
     if source:
         q = q.where(EventRow.source == source)
     if type_:
         q = q.where(EventRow.type == type_)
+    if subject:
+        q = q.where(db.func.lower(EventRow.subject).contains(subject.lower(), autoescape=True))
     if severities:
         q = q.where(EventRow.severity.in_(severities))
     if status:
         q = q.where(EventRow.status.in_(status))
     if areas is not None:
-        named = [a for a in areas if a is not None]
-        cond = EventRow.area.in_(named) if named else None
-        if None in areas:
-            cond = EventRow.area.is_(None) if cond is None else db.or_(cond, EventRow.area.is_(None))
-        q = q.where(cond if cond is not None else db.literal(False))
+        q = q.where(_in_areas(EventRow, areas))
     if since is not None:
         q = q.where(EventRow.last_ts >= since)
     if until is not None:
@@ -187,7 +211,17 @@ def query(*, source: str | None = None, type_: str | None = None, severities: tu
     elif top_level:
         q = q.where(EventRow.parent_id.is_(None))
     with _session(url) as s:
-        return [to_event(r) for r in s.scalars(q.order_by(db.desc(EventRow.ts)).limit(limit))]
+        return [to_event(r) for r in s.scalars(q.order_by(db.desc(EventRow.ts)).offset(offset).limit(limit))]
+
+
+def kinds(areas: list[str | None] | None = None, url: str | None = None) -> list[tuple[str, str]]:
+    """The (source, type) pairs in the log (of these areas, as in query()), sorted: for filters and severities."""
+    EventRow = _model()
+    q = db.select(EventRow.source, EventRow.type).distinct()
+    if areas is not None:
+        q = q.where(_in_areas(EventRow, areas))
+    with _session(url) as s:
+        return sorted((r[0], r[1]) for r in s.execute(q))
 
 
 def attach(event_id: str, incident_id: str | None, url: str | None = None) -> bool:
@@ -200,7 +234,8 @@ def attach(event_id: str, incident_id: str | None, url: str | None = None) -> bo
         if row is None or (incident_id is not None and s.get(EventRow, incident_id) is None):
             return False
         row.parent_id = incident_id
-        return True
+    changed()
+    return True
 
 
 def children(incident_id: str, url: str | None = None) -> list[Event]:

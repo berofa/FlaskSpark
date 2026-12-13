@@ -114,3 +114,17 @@ def use(token: str, user_id: int | None = None, now: float | None = None, key: b
     except db.IntegrityError as exc:
         raise ActionError("already used") from exc
     return run(event, user_id)
+
+
+def run(event_id: str, action: str, user_id: int | None = None, key: bytes | None = None,
+        url: str | None = None) -> str:
+    """Run an action of an event from inside the application (a button on a page; the caller checks the user's
+    rights): like a link used at once, recorded the same way. Raises ActionError."""
+    from .store import get
+
+    event = get(event_id, url)
+    if event is None:
+        raise ActionError("the event is gone")
+    if action not in {a.name for a in event.actions}:
+        raise ActionError(f"the event has no action {action!r}")
+    return use(sign(event_id, action, valid_for=60, key=key), user_id, key=key, url=url)

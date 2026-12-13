@@ -35,11 +35,11 @@ from __future__ import annotations
 
 from .model import (ACKNOWLEDGED, ACTIVE, CRITICAL, INFO, LOG, NONE, OPEN, RESOLVED, SEVERITIES, WARNING, Action,
                     Event, EventError, more_severe)
-from .store import (RETENTION_DAYS, Reported, acknowledge, attach, children, get, prune, query, report, resolve,
+from .store import (RETENTION_DAYS, Reported, acknowledge, attach, children, get, kinds, prune, query, report, resolve,
                     retention, set_severity, severities, severity_for)
 
 __all__ = [
     "ACKNOWLEDGED", "ACTIVE", "CRITICAL", "INFO", "LOG", "NONE", "OPEN", "RESOLVED", "SEVERITIES", "WARNING", "Action",
     "Event", "EventError", "more_severe", "RETENTION_DAYS", "Reported", "acknowledge", "attach", "children", "get",
-    "prune", "query", "report", "resolve", "retention", "set_severity", "severities", "severity_for",
+    "kinds", "prune", "query", "report", "resolve", "retention", "set_severity", "severities", "severity_for",
 ]

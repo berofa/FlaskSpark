@@ -13,6 +13,8 @@ All notable changes to this project are documented in this file.
   `/eventlog/action/<token>`). `Notifier.report(event)` / `Notifier.resolve(source, key)` store and send events;
   `NotificationChannel.render_kind` says how events are rendered for a channel; ntfy shows actions as buttons
   (`eventlog.base_url`).
+- Event log for pages: `eventlog.query(subject=..., offset=...)`, `eventlog.kinds(areas)`,
+  `eventlog.actions.run(event_id, action, user_id)`; every change emits `ev.all.eventlog` for the browsers.
 - `secrets.signing_key(module)`: a key to sign with, derived from the same key text as the encryption key.
 
 ### Changed

@@ -293,3 +293,45 @@ def test_the_notification_history_is_opt_in(log, tmp_path):
     assert notify.history(limit=1)[0]["title"] == "Muted"
     (event,) = eventlog.query(severities=(eventlog.WARNING,))
     assert event.type == notify.HISTORY_TYPE and event.status == eventlog.NONE
+
+
+# --- for the pages of an application ------------------------------------------------------------------------------
+def test_every_change_tells_the_browsers(log, monkeypatch):
+    told = []
+    monkeypatch.setattr(eventlog.store.events, "emit", lambda topic, *a, **kw: told.append(topic))
+    event = eventlog.report(problem()).event
+    eventlog.acknowledge(event.id)
+    eventlog.acknowledge(event.id)  # nothing changes: nothing told
+    other = eventlog.report(Event(source="s", type="t", title="Other")).event
+    eventlog.attach(other.id, event.id)
+    eventlog.resolve("monitor", "host.down:web")
+    eventlog.resolve("monitor", "host.down:web")  # nothing active: nothing told
+    eventlog.set_severity("s", "t", eventlog.LOG)
+    eventlog.set_severity("s", "t", None)
+    eventlog.set_severity("s", "t", None)  # nothing set: nothing told
+    assert told == ["eventlog"] * 7
+
+
+def test_subject_filter_pages_and_kinds(log):
+    for n, subject in enumerate(["Web-1", "web-2", "db", "50%_full"]):
+        eventlog.report(problem(subject=subject, key=f"k{n}", ts=100.0 + n, area="servers" if n else None))
+    assert [e.subject for e in eventlog.query(subject="WEB")] == ["web-2", "Web-1"]
+    assert [e.subject for e in eventlog.query(subject="%_")] == ["50%_full"]  # no wildcards
+    assert [e.subject for e in eventlog.query(limit=2, offset=1)] == ["db", "web-2"]
+    eventlog.report(Event(source="backup", type="backup.done", title="Done", area="files"))
+    assert eventlog.kinds() == [("backup", "backup.done"), ("monitor", "host.down")]
+    assert eventlog.kinds(areas=["files"]) == [("backup", "backup.done")]
+    assert eventlog.kinds(areas=[]) == []
+
+
+def test_an_action_runs_from_a_page_once_per_click(log):
+    ran = []
+    actions.register("page.restart", lambda event, user: ran.append(user) or "Restarted.")
+    event = eventlog.report(problem(actions=[Action("page.restart", "Restart")])).event
+    assert actions.run(event.id, "page.restart", user_id=4, key=KEY) == "Restarted."
+    assert actions.run(event.id, "page.restart", user_id=4, key=KEY) == "Restarted."  # a new click, a new run
+    assert ran == [4, 4]
+    with pytest.raises(actions.ActionError, match="no action"):
+        actions.run(event.id, "host.shutdown", key=KEY)
+    with pytest.raises(actions.ActionError, match="gone"):
+        actions.run("missing", "page.restart", key=KEY)
