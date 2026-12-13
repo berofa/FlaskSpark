@@ -2162,6 +2162,15 @@ channels.register(channels.ChannelKind(
   action settings into the NATS bucket `event_actions` (key per source, `_all` for rules without one; its user needs
   `$KV.event_actions.>` and the JetStream API), so a source that acts on its own (e.g. shuts a host down at night)
   decides like the application, also while the application is down (`flaskspark-event kv … --cache`).
+- **Jobs** (`eventlog.jobs`, `core_event_jobs`): scripts and timers report every run as an event of type `job.run`
+  (subject = the job's name, `data` with `started` and `duration`; a failed run as a warning or critical with a key,
+  e.g. `flaskspark-event run`). `jobs.overview()` lists every job with its last run, last good run, runs, failures
+  and durations of the last 30 days; `jobs.runs(source, subject)` its runs. An admin sets a schedule per job
+  (`jobs.set_schedule(source, subject, schedule, grace_minutes, label, by)`; `every 5m`, `every 2h`, `03:20`,
+  `03:20, 15:20`, `mon-fri 08:00`); the notifications service checks every minute and reports a missing run as a
+  warning `job.missed` (source `jobs`), resolved by the next run. Grace: default one interval, for daily times 60
+  minutes; the run's event comes at its end, so the grace covers its duration. Command line `<app> jobs list | set
+  <source> <subject> <schedule> [--grace] [--label]`.
 
 ### Event gateway
 Events from outside the application (monitoring, hypervisors, container managers, home automation, cron jobs on other hosts) go into one JetStream stream, and the application's notifications service takes them from there into the [event log](#event-log). Three parts:

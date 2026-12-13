@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Jobs in the event log (`flaskspark.core.eventlog.jobs`, table `core_event_jobs`): the runs of a job (`job.run`
+  events) with their figures, a schedule per job, a missing run reported as `job.missed` by the notifications service
+  and resolved by the next run; command line `jobs list|set`.
+
 ### Fixed
 - `flaskspark-event run|serve`: everything after `--` is the command; options may also follow the subject (they
   were taken as part of the command).

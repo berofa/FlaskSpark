@@ -28,7 +28,8 @@ whose collection window is over, releases what a finished maintenance held and c
 topology.REFRESH_EVERY seconds it asks the topology providers (flaskspark.core.eventlog.topology); every
 actionrules.PUBLISH_EVERY seconds it writes the rules for the actions into the bucket event_actions
 (flaskspark.core.eventlog.actionrules). It answers maintenance requests on maintenance.REQUEST_SUBJECT
-(flaskspark.core.eventlog.maintenance.answer).
+(flaskspark.core.eventlog.maintenance.answer). Every jobs.TICK_EVERY seconds it reports the jobs whose run is
+missing and resolves those that ran again (flaskspark.core.eventlog.jobs).
 
 NATS user "notify" (NATS_NOTIFY_USER / NATS_NOTIFY_PASSWORD): the stream JOBS (consumers notify-p1..3), the bucket
 jobs_done and its heartbeat ms.notifications.heartbeat; plus the request subjects of the modules' channel kinds; with
@@ -44,7 +45,7 @@ import json
 import logging
 
 from flaskspark.core import notify
-from flaskspark.core.eventlog import actionrules, digest, incidents, intake as event_intake, maintenance, topology
+from flaskspark.core.eventlog import actionrules, digest, incidents, intake as event_intake, jobs, maintenance, topology
 from flaskspark.core.queue import Job, Skip, Worker
 from flaskspark.core.service import AsyncService
 
@@ -122,6 +123,17 @@ class NotificationsService(AsyncService):
                 log.warning("incidents: %s", exc)
             await asyncio.sleep(every)
 
+    async def job_rounds(self, every: float = jobs.TICK_EVERY) -> None:
+        """Missing runs of the jobs (flaskspark.core.eventlog.jobs.tick), every `every` seconds."""
+        while True:
+            try:
+                done = await asyncio.to_thread(jobs.tick, self.notifier)
+                if any(done.values()):
+                    log.info("jobs: %s", ", ".join(f"{k} {v}" for k, v in done.items() if v))
+            except Exception as exc:  # noqa: BLE001 - e.g. the database is busy: next round
+                log.warning("jobs: %s", exc)
+            await asyncio.sleep(every)
+
     async def topology_rounds(self, every: float = topology.REFRESH_EVERY) -> None:
         """Ask the topology providers, every `every` seconds."""
         while True:
@@ -181,7 +193,7 @@ class NotificationsService(AsyncService):
         await self.worker.start()
         self.tasks = [asyncio.create_task(self.worker.run()), asyncio.create_task(self.digests()),
                       asyncio.create_task(self.incident_rounds()), asyncio.create_task(self.topology_rounds()),
-                      asyncio.create_task(self.action_rules())]
+                      asyncio.create_task(self.action_rules()), asyncio.create_task(self.job_rounds())]
         try:
             self.subscription = await self.nc.subscribe(maintenance.REQUEST_SUBJECT, cb=self.on_maintenance)
         except Exception as exc:  # noqa: BLE001 - e.g. no right yet: the rest works

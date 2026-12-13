@@ -28,6 +28,8 @@ form, stored with severity and status, shown and sent the same way everywhere.
   incident only once the application's checks pass («partly resolved» until then).
 - **Maintenance** (maintenance.py): a subject (and what depends on it) under maintenance: its events are only kept;
   what is still open at the end is notified then. Command line `maintenance`, NATS requests on eventlog.maintenance.
+- **Jobs** (jobs.py): scripts and timers report every run (job.run); an admin sets a job's schedule, a missing run
+  is reported (job.missed) and resolved by the next one. Command line `jobs list|set`.
 - **Rules for the sources** (actionrules.py): the rules' action settings in the NATS bucket event_actions, for sources
   that act on their own (e.g. shut a host down at night).
 - **Retention**: resolved events and those without a key are removed after `eventlog.retention_days` (per severity,
@@ -52,7 +54,7 @@ from __future__ import annotations
 
 from .model import (ACKNOWLEDGED, ACTIVE, CRITICAL, INFO, LOG, NONE, OPEN, RESOLVED, SEVERITIES, WARNING, Action,
                     Event, EventError, more_severe)
-from . import actionrules, channels, conditions, digest, incidents, maintenance, subscriptions, topology, webpush
+from . import actionrules, channels, conditions, digest, incidents, jobs, maintenance, subscriptions, topology, webpush
 from .store import (RETENTION_DAYS, Reported, acknowledge, attach, children, get, kinds, prune, query, report, resolve,
                     retention, set_severity, severities, severity_for)
 
@@ -60,6 +62,6 @@ __all__ = [
     "ACKNOWLEDGED", "ACTIVE", "CRITICAL", "INFO", "LOG", "NONE", "OPEN", "RESOLVED", "SEVERITIES", "WARNING", "Action",
     "Event", "EventError", "more_severe", "RETENTION_DAYS", "Reported", "acknowledge", "attach", "children", "get",
     "kinds", "prune", "query", "report", "resolve", "retention", "set_severity", "severities", "severity_for",
-    "actionrules", "channels", "conditions", "digest", "incidents", "maintenance", "subscriptions", "topology",
+    "actionrules", "channels", "conditions", "digest", "incidents", "jobs", "maintenance", "subscriptions", "topology",
     "webpush",
 ]

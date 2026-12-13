@@ -2019,3 +2019,12 @@ msgstr "Wartung von %(subject)s: %(minutes)s min"
 
 msgid "Maintenance of %(subject)s ended"
 msgstr "Wartung von %(subject)s beendet"
+
+msgid "Run missing: %(job)s"
+msgstr "Lauf fehlt: %(job)s"
+
+msgid "Due %(expected)s (%(schedule)s), the last run started %(last)s."
+msgstr "Fällig %(expected)s (%(schedule)s), der letzte Lauf begann %(last)s."
+
+msgid "Ran again: %(time)s."
+msgstr "Wieder gelaufen: %(time)s."

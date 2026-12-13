@@ -42,8 +42,8 @@ from .db import (JSON, BigInteger, Boolean, Float, Index, Integer, Mapped, Model
 TABLES = ("core_settings", "core_role_area", "core_user_settings", "core_user_role", "core_module_chains",
           "core_accounts", "core_account_types", "core_shares", "core_share_members", "core_share_notices",
           "core_attachments", "core_events", "core_event_severities", "core_event_action_uses", "core_notify_channels",
-          "core_notify_rules", "core_notify_sent", "core_notify_digest", "core_notify_keys", "core_event_action_runs", "core_event_maintenance",
-          "core_event_topology")
+          "core_notify_rules", "core_notify_sent", "core_notify_digest", "core_notify_keys", "core_event_action_runs",
+          "core_event_maintenance", "core_event_topology", "core_event_jobs")
 
 
 class StoredSetting(Model):
@@ -284,6 +284,21 @@ class EventTopology(Model):
     parent: Mapped[str] = mapped_column(String(200), primary_key=True)
     origin: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     updated: Mapped[float] = mapped_column(Float, nullable=False, default=time.time)
+
+
+class EventJob(Model):
+    """A job whose runs are events (type job.run, flaskspark.core.eventlog.jobs): its schedule and how long a run may be
+    late before it counts as missing. A job without a row has no schedule (its runs are shown all the same)."""
+
+    __tablename__ = "core_event_jobs"
+
+    source: Mapped[str] = mapped_column(String(64), primary_key=True)
+    subject: Mapped[str] = mapped_column(String(200), primary_key=True)
+    schedule: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    grace_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    label: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    updated: Mapped[float] = mapped_column(Float, nullable=False, default=time.time)
+    updated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="")
 
 
 class EventSeverity(Model):
