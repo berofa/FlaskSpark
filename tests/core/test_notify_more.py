@@ -231,6 +231,10 @@ def test_the_service_worker_is_served_at_the_root(client):
     assert answer.status_code == 200 and answer.headers["Service-Worker-Allowed"] == "/"
     assert answer.mimetype == "text/javascript" and b'addEventListener("push"' in answer.data
     assert b"notificationclick" in answer.data
+    from flaskspark.core.web.access import Access
+
+    # a browser follows no redirect for a service worker: without a session (the update check) it must not go to login
+    assert "core_service_worker" in Access.PUBLIC
 
 
 # --- summaries ----------------------------------------------------------------------------------------------------

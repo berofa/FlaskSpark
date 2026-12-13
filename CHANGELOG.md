@@ -70,6 +70,9 @@ All notable changes to this project are documented in this file.
   `prune(dest, keep_hours, keep_days, now)`; the settings `keep_hours` and `keep_days` are no longer read (a warning
   in the log). A retention that cannot be read removes nothing.
 
+### Fixed
+- The service worker `/sw.js` is reachable without a session (a browser follows no redirect for it).
+
 ## [1.2.0] - 2026-11-25
 
 ### Added
