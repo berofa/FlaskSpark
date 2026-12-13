@@ -492,3 +492,19 @@ def test_the_page_with_push_summaries_conditions_and_actions(sso, fake, home, ha
     page = german.get("/profile/notifications").get_data(as_text=True)
     assert "Auf diesem Gerät einschalten" in page and "Ausserhalb dieser Zeit" in page and "ß" not in page
     subscriptions.delete_rule(users["user"], rule.id)
+
+
+def test_notifications_service_loads_the_modules_and_connects_events(monkeypatch):
+    """The modules' channel kinds are known in the notifications service, and their send() may make NATS requests."""
+    from flaskspark.core import events, modules
+    from flaskspark.core.services.notifications import service as notifications_service
+
+    calls = []
+    monkeypatch.setattr(modules, "load", lambda cfg: calls.append(("load", cfg)) or [])
+    monkeypatch.setattr(events, "init", lambda user, name="": calls.append(("init", user, name)))
+    notifications_service.prepare(cfg="cfg")
+    assert calls == [("load", "cfg"), ("init", "notify", "notifications")]
+    calls.clear()
+    monkeypatch.setattr(modules, "load", lambda cfg: (_ for _ in ()).throw(RuntimeError("broken")))
+    notifications_service.prepare(cfg="cfg")  # a broken module: the core's channels still work
+    assert calls == [("init", "notify", "notifications")]

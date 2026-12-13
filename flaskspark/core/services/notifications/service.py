@@ -14,8 +14,12 @@ Summaries (flaskspark.core.eventlog.digest): every minute the service sends the 
 rule collected outside its window), one message per user and channel, delivered directly; one that can't go out is
 tried again a minute later. Several instances: each summary goes out once (the rows are taken out first).
 
+Channel kinds of modules (flaskspark.core.eventlog.channels): the service loads the modules (their Module.register()
+registers the kinds and condition providers) and connects flaskspark.core.events as its NATS user, so a kind's send()
+may ask the service of its module (events.request); the subjects it asks need the user's NATS rights.
+
 NATS user "notify" (NATS_NOTIFY_USER / NATS_NOTIFY_PASSWORD): the stream JOBS (consumers notify-p1..3), the bucket
-jobs_done and its heartbeat ms.notifications.heartbeat.
+jobs_done and its heartbeat ms.notifications.heartbeat; plus the request subjects of the modules' channel kinds.
 """
 
 from __future__ import annotations
@@ -89,6 +93,7 @@ class NotificationsService(AsyncService):
 
     @classmethod
     async def create(cls, nc) -> NotificationsService:
+        prepare()
         return cls(nc)
 
     async def start(self) -> None:
@@ -104,6 +109,19 @@ class NotificationsService(AsyncService):
         for t in self.tasks:
             t.cancel()
         await asyncio.gather(*self.tasks, return_exceptions=True)
+
+
+def prepare(cfg=None) -> None:
+    """What the users' channels need in this process: the modules' channel kinds and condition providers (registered
+    in Module.register() when the modules are loaded) and a connection for their NATS requests (flaskspark.core.events:
+    a kind whose send asks the service of its module, e.g. a messenger)."""
+    from flaskspark.core import config, events, modules
+
+    try:
+        modules.load(cfg if cfg is not None else config.load())
+    except Exception as exc:  # noqa: BLE001 - the core's channels still work
+        log.warning("modules not loaded, their channel kinds are not available here: %s", exc)
+    events.init(NotificationsService.NATS_USER, name=NotificationsService.NAME)
 
 
 main = NotificationsService.main

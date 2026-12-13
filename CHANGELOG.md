@@ -48,6 +48,8 @@ All notable changes to this project are documented in this file.
     default), `off`; `actions.register(name, handler, label)`, `actions.registered()`, `actions.run_auto()`,
     `actions.runs()`.
   - `subscriptions.plan(event)` (send and collect); `eventlog.store.note_action()`.
+- The notifications service loads the modules and connects `flaskspark.core.events` (user `notify`), so the
+  channel kinds and condition providers of modules are known there and a kind's `send` may make NATS requests.
 
 ### Changed
 - A rule's subject matches the event's subject exactly (any case), no longer any subject that contains it
