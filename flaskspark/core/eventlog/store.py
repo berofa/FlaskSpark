@@ -168,6 +168,21 @@ def acknowledge(event_id: str, user_id: int | None = None, url: str | None = Non
     return event
 
 
+def note_action(event_id: str, note: dict, url: str | None = None) -> bool:
+    """Add a note of an action that ran to the event (data["action_runs"], the newest last, at most 20). False when the
+    event is gone."""
+    EventRow = _model()
+    with _session(url) as s:
+        row = s.get(EventRow, event_id)
+        if row is None:
+            return False
+        data = dict(row.data or {})
+        data["action_runs"] = (list(data.get("action_runs") or []) + [note])[-20:]
+        row.data = data
+    changed()
+    return True
+
+
 def get(event_id: str, url: str | None = None) -> Event | None:
     with _session(url) as s:
         row = s.get(_model(), event_id)
@@ -296,6 +311,10 @@ def prune(cfg=None, now: float | None = None, url: str | None = None) -> int:
             removed += s.execute(db.delete(EventRow).where(
                 EventRow.severity == severity, EventRow.status.in_((RESOLVED, NONE)),
                 EventRow.last_ts < now - days * 86400)).rowcount or 0
+        if removed:
+            from ..models import EventActionRun
+
+            s.execute(db.delete(EventActionRun).where(EventActionRun.event_id.not_in(db.select(EventRow.id))))
     return removed
 
 

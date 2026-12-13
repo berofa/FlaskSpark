@@ -181,7 +181,8 @@ def test_core_manifest_names_its_tables(app):
                                 "core_module_chains", "core_accounts", "core_account_types", "core_shares",
                                 "core_share_members", "core_share_notices", "core_attachments", "core_events",
                                 "core_event_severities", "core_event_action_uses", "core_notify_channels",
-                                "core_notify_rules", "core_notify_sent"}
+                                "core_notify_rules", "core_notify_sent", "core_notify_digest", "core_notify_keys",
+                                "core_event_action_runs"}
     assert set(core.TABLES) <= set(db.load_models().tables)
 
 

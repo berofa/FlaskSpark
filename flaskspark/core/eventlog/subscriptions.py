@@ -10,13 +10,23 @@ Without a rule a user gets nothing; the events stay in the event log either way.
   when the end comes before the start: the part after midnight belongs to the day before), whether the «resolved»
   message goes out too, and a throttle (minutes: the same problem again within it is not sent again; a higher
   severity always is).
+- Outside the window (or while one of the rule's conditions does not hold) an event is dropped, or, with
+  `outside: collect`, kept and sent later as one summary per channel (flaskspark.core.eventlog.digest: at the rule's
+  digest_time, else when its window opens).
+- Conditions (flaskspark.core.eventlog.conditions): states the modules offer («holiday mode on», «nobody home»); all
+  of a rule's conditions must hold at delivery time, an unknown answer counts as not met (and is logged).
+- Actions (flaskspark.core.eventlog.actions): per action of an event a mode (Rule.actions, {name: {mode, days, start,
+  end}}): "button" (the default: a signed link in the message), "auto" (run it when this rule delivers the event,
+  once per event, only for an action the source allows to run without a person (Action.auto); outside the action's
+  window or not allowed: a button), "off" (neither). A button's window: outside it there is no button.
 - Who may get an event: only users who may see it, i.e. whose role may use its area (admins: everything; an event
   without an area: admins only), read outside a request too (user_areas()). An event of one user (user_id) goes to
   that user only (still by their rules and areas), never to anyone else, admins included.
 - Sent (core_notify_sent): what went to whom, for the throttle and so «resolved» goes only to users who got the
   problem. Rows older than SENT_DAYS go.
 
-    for user_id, channel, rule in subscriptions.deliveries(event): ...     # flaskspark.core.notify.Notifier does it
+    for user_id, channel, rule in subscriptions.deliveries(event): ...     # sent now
+    found = subscriptions.plan(event)       # .send (now) and .collect (for the summary): the Notifier uses this
 
 Every function takes the user's id and touches only that user's rows (NotFound otherwise).
 """
@@ -33,8 +43,11 @@ from datetime import datetime
 from .. import db
 from ..module import N_
 from . import channels as channel_kinds
+from . import conditions as condition_providers
+from .actions import AUTO, BUTTON, MODES, OFF
 from .channels import UserChannel
-from .model import CRITICAL, INFO, LOG, RANK, WARNING, Event, EventError
+from .digest import COLLECT, DROP, OUTSIDE
+from .model import CRITICAL, INFO, LOG, RANK, WARNING, Action, Event, EventError
 
 log = logging.getLogger(__name__)
 
@@ -61,6 +74,15 @@ class NotFound(SubscriptionError):
 
 
 @dataclass(frozen=True)
+class Window:
+    """Weekdays and a time window (as a rule's): days (0 = Monday), start and end ("HH:MM", both None: all day)."""
+
+    days: tuple[int, ...] = ALL_DAYS
+    start: str | None = None
+    end: str | None = None
+
+
+@dataclass(frozen=True)
 class Rule:
     id: int
     user_id: int
@@ -76,6 +98,10 @@ class Rule:
     throttle_minutes: int = 0
     enabled: bool = True
     created: float = field(default_factory=time.time)
+    outside: str = DROP
+    digest_time: str | None = None
+    conditions: tuple[dict, ...] = ()
+    actions: dict = field(default_factory=dict)
 
     @property
     def is_base(self) -> bool:
@@ -95,6 +121,25 @@ class Rule:
             return False
         return not self.subject or self.subject.lower() == (event.subject or "").lower()
 
+    def action_setting(self, name: str) -> dict:
+        """The stored setting of an action: {mode, days, start, end} (missing: a button, always)."""
+        return dict(self.actions.get(name) or {})
+
+    def action_mode(self, action: Action, when: datetime) -> str:
+        """What this rule does with an action of an event delivered at `when`: AUTO, BUTTON or OFF. AUTO only for an
+        action the source allows (Action.auto) and within the action's window, else a button; a button only within
+        its window."""
+        setting = self.action_setting(action.name)
+        mode = setting.get("mode") or BUTTON
+        window = Window(tuple(setting.get("days") if setting.get("days") is not None else ALL_DAYS),
+                        setting.get("start"), setting.get("end"))
+        inside = in_window(window, when)
+        if mode == AUTO:
+            return AUTO if action.auto and inside else BUTTON
+        if mode == BUTTON:
+            return BUTTON if inside else OFF
+        return OFF
+
 
 def _session(url: str | None = None):
     return db.for_module(db.CORE, url).session()
@@ -110,7 +155,9 @@ def _rule(row) -> Rule:
                 subject=row.subject, channels=tuple(int(c) for c in (row.channels or [])),
                 days=tuple(int(d) for d in (row.days if row.days is not None else ALL_DAYS)), start=row.start,
                 end=row.end, resolved=bool(row.resolved), throttle_minutes=int(row.throttle_minutes or 0),
-                enabled=bool(row.enabled), created=row.created)
+                enabled=bool(row.enabled), created=row.created, outside=row.outside or DROP,
+                digest_time=row.digest_time, conditions=tuple(dict(c) for c in (row.conditions or [])),
+                actions={str(k): dict(v) for k, v in (row.actions or {}).items()})
 
 
 def _box():
@@ -168,9 +215,9 @@ def _kind(key: str, cfg=None):
     return kind
 
 
-def _clean(kind, data: dict, previous: dict | None = None):
+def _clean(kind, data: dict, previous: dict | None = None, cfg=None):
     try:
-        return kind.clean(data or {}, previous)
+        return kind.clean(data or {}, previous, cfg)
     except channel_kinds.ChannelError as exc:
         raise SubscriptionError(exc.template, **exc.params) from exc
 
@@ -181,7 +228,7 @@ def add_channel(user_id: int, kind: str, name: str = "", settings: dict | None =
     from ..models import NotifyChannel
 
     found = _kind(kind, cfg)
-    clean, secret = _clean(found, settings or {})
+    clean, secret = _clean(found, settings or {}, cfg=cfg)
     with _session(url) as s:
         row = NotifyChannel(user_id=user_id, kind=found.key, name=_name(name, found), settings=clean,
                             secret=_box().encrypt(secret) if secret else None, enabled=True, created=time.time())
@@ -213,16 +260,29 @@ def update_channel(user_id: int, channel_id: int, name: str | None = None, setti
 
 
 def delete_channel(user_id: int, channel_id: int, url: str | None = None) -> None:
-    """Remove a channel; the rules no longer name it."""
-    from ..models import NotifyRule
+    """Remove a channel; the rules no longer name it, what was collected for it is dropped."""
+    from ..models import NotifyDigest, NotifyRule
 
     with _session(url) as s:
         row = _own_channel(s, user_id, channel_id)
         gone = row.id
         s.delete(row)
+        s.execute(db.delete(NotifyDigest).where(NotifyDigest.channel_id == gone))
         for rule in s.scalars(db.select(NotifyRule).where(NotifyRule.user_id == user_id)):
             if gone in (rule.channels or []):
                 rule.channels = [c for c in rule.channels if c != gone]
+
+
+def disable_channel(channel_id: int, reason: str, url: str | None = None) -> None:
+    """Switch any user's channel off with a reason (shown as its test error), e.g. a browser's push subscription that
+    expired: a channel kind's deliver() calls it before it raises notify.Undeliverable."""
+    from ..models import NotifyChannel
+
+    with _session(url) as s:
+        row = s.get(NotifyChannel, int(channel_id))
+        if row is not None:
+            row.enabled, row.tested, row.test_error = False, time.time(), reason[:500]
+    log.warning("notification channel %s switched off: %s", channel_id, reason)
 
 
 def record_test(channel_id: int, error: str | None, url: str | None = None) -> None:
@@ -239,7 +299,7 @@ def build(channel: UserChannel, cfg=None):
     kind = channel_kinds.get(channel.kind)
     if kind is None or not kind.usable(cfg):
         return None
-    return kind.build(channel)
+    return kind.channel(channel)
 
 
 def send_test(user_id: int, channel_id: int, cfg=None, locale: str | None = None, url: str | None = None) -> str | None:
@@ -248,6 +308,7 @@ def send_test(user_id: int, channel_id: int, cfg=None, locale: str | None = None
     from .. import i18n, notify
 
     channel = get_channel(user_id, channel_id, url)
+    kind = channel_kinds.get(channel.kind)
     built = build(channel, cfg)
     if built is None:
         error = i18n.gettext(N_("This kind of channel is not available."), locale=locale)
@@ -257,7 +318,10 @@ def send_test(user_id: int, channel_id: int, cfg=None, locale: str | None = None
                                          locale=locale),
                  "priority": notify.DEFAULT, "tags": ["white_check_mark"], "click": "", "severity": INFO}
         try:
-            built.deliver(entry)
+            if kind.test is not None:
+                kind.test(channel, entry)
+            else:
+                built.deliver(entry)
             error = None
         except Exception as exc:  # noqa: BLE001 - the error is the answer
             error = str(exc) or type(exc).__name__
@@ -319,6 +383,78 @@ def _flag(value) -> bool:
     return value in (True, 1) or str(value).lower() in ("1", "true", "on", "yes")
 
 
+def _days(value, default=ALL_DAYS) -> list[int]:
+    days = sorted(set(_ints(value))) if value is not None else list(default)
+    if not days:
+        raise SubscriptionError(N_("Choose at least one weekday."))
+    if any(d not in ALL_DAYS for d in days):
+        raise SubscriptionError(N_("Unknown weekday."))
+    return days
+
+
+def _window(data: dict, prefix: str = "") -> tuple[list[int], str | None, str | None]:
+    days = _days(data[f"{prefix}days"]) if f"{prefix}days" in data else list(ALL_DAYS)
+    start, end = _clock(data.get(f"{prefix}start")), _clock(data.get(f"{prefix}end"))
+    if (start is None) != (end is None):
+        raise SubscriptionError(N_("A time window needs a start and an end."))
+    return days, start, end
+
+
+def clean_conditions(value) -> list[dict]:
+    """A rule's conditions: [{provider, value}] (or "provider:value" texts; empty ones are left out), each of a
+    registered provider and one of its options."""
+    if value is None or value == "":
+        return []
+    if not isinstance(value, list | tuple):
+        value = [value]
+    out = []
+    for item in value:
+        if isinstance(item, dict):
+            key, option = str(item.get("provider") or ""), str(item.get("value") or "")
+        else:
+            key, _, option = str(item or "").partition(":")
+        key, option = key.strip(), option.strip()
+        if not key and not option:
+            continue
+        provider = condition_providers.get(key)
+        if provider is None:
+            raise SubscriptionError(N_("Unknown condition."))
+        if option not in {v for v, _label in provider.choices()}:
+            raise SubscriptionError(N_("Unknown condition."))
+        if {"provider": key, "value": option} not in out:
+            out.append({"provider": key, "value": option})
+    if len(out) > condition_providers.MAX_CONDITIONS:
+        raise SubscriptionError(N_("Too many conditions."))
+    return out
+
+
+def clean_actions(value) -> dict:
+    """A rule's modes of actions: {name: {mode, days?, start?, end?}}; "button" always (the default) is not kept."""
+    if value is None or value == "":
+        return {}
+    if not isinstance(value, dict):
+        raise SubscriptionError(N_("Unknown action mode."))
+    out = {}
+    for name, setting in value.items():
+        name = str(name or "").strip()
+        if not name or len(name) > 64:
+            raise SubscriptionError(N_("Unknown action."))
+        setting = setting if isinstance(setting, dict) else {"mode": setting}
+        mode = str(setting.get("mode") or BUTTON)
+        if mode not in MODES:
+            raise SubscriptionError(N_("Unknown action mode."))
+        days, start, end = _window(setting)
+        if mode == BUTTON and start is None and days == list(ALL_DAYS):
+            continue
+        kept = {"mode": mode}
+        if days != list(ALL_DAYS):
+            kept["days"] = days
+        if start is not None:
+            kept.update(start=start, end=end)
+        out[name] = kept
+    return out
+
+
 def clean_rule(s, user_id: int, data: dict, rule_id: int | None = None) -> dict:
     """The columns of a rule from a form's data, checked."""
     from ..models import NotifyChannel, NotifyRule
@@ -344,14 +480,11 @@ def clean_rule(s, user_id: int, data: dict, rule_id: int | None = None) -> dict:
                                                               NotifyChannel.id.in_(ids))))
         if own != set(ids):
             raise NotFound(N_("Unknown channel."))
-    days = sorted(set(_ints(data["days"]))) if "days" in data else list(ALL_DAYS)
-    if not days:
-        raise SubscriptionError(N_("Choose at least one weekday."))
-    if any(d not in ALL_DAYS for d in days):
-        raise SubscriptionError(N_("Unknown weekday."))
-    start, end = _clock(data.get("start")), _clock(data.get("end"))
-    if (start is None) != (end is None):
-        raise SubscriptionError(N_("A time window needs a start and an end."))
+    days, start, end = _window(data)
+    outside = str(data.get("outside") or DROP)
+    if outside not in OUTSIDE:
+        raise SubscriptionError(N_("Unknown choice for outside the window."))
+    digest_time = _clock(data.get("digest_time")) if outside == COLLECT else None
     try:
         throttle = int(data.get("throttle_minutes") or 0)
     except (TypeError, ValueError):
@@ -360,12 +493,15 @@ def clean_rule(s, user_id: int, data: dict, rule_id: int | None = None) -> dict:
         raise SubscriptionError(N_("The pause must be between 0 and %(max)s minutes."), max=MAX_THROTTLE)
     return {"severity": severity, "source": source, "type": type_, "subject": subject, "channels": ids, "days": days,
             "start": start, "end": end, "resolved": _flag(data.get("resolved")), "throttle_minutes": throttle,
-            "enabled": _flag(data.get("enabled", True))}
+            "enabled": _flag(data.get("enabled", True)), "outside": outside, "digest_time": digest_time,
+            "conditions": clean_conditions(data.get("conditions")), "actions": clean_actions(data.get("actions"))}
 
 
 def save_rule(user_id: int, data: dict, rule_id: int | None = None, url: str | None = None) -> Rule:
     """A new rule of the user, or a change of one of theirs (rule_id). data: severity, source, type, subject,
-    channels (ids of the user's channels), days, start, end, resolved, throttle_minutes, enabled."""
+    channels (ids of the user's channels), days, start, end, resolved, throttle_minutes, enabled, outside ("drop" or
+    "collect"), digest_time ("HH:MM" or empty: when the window opens), conditions ([{provider, value}] or
+    ["provider:value"]), actions ({name: {mode: auto|button|off, days, start, end}})."""
     from ..models import NotifyRule
 
     with _session(url) as s:
@@ -403,9 +539,9 @@ def _minutes(text: str) -> int:
     return int(hours) * 60 + int(minutes)
 
 
-def in_window(rule: Rule, when: datetime) -> bool:
-    """Is `when` (local time) within the rule's weekdays and time window? A window over midnight (end before start):
-    the part after midnight belongs to the day before. Start equal to end: the whole day."""
+def in_window(rule: Rule | Window, when: datetime) -> bool:
+    """Is `when` (local time) within the rule's (or a Window's) weekdays and time window? A window over midnight (end
+    before start): the part after midnight belongs to the day before. Start equal to end: the whole day."""
     day = when.weekday()
     if not rule.start or not rule.end:
         return day in rule.days
@@ -521,15 +657,25 @@ def _maybe_prune(url) -> None:
 
 
 # --- who gets an event -----------------------------------------------------------------------------------------------
-def deliveries(event: Event, resolved: bool = False, now: float | None = None, cfg=None,
-               url: str | None = None) -> list[tuple[int, UserChannel, Rule]]:
-    """(user id, channel, rule) for every channel an event goes to now: users whose rule matches it (match()), who
-    may see it (its area; an event with a user_id: that user only), within the rule's window (outside: not sent), not throttled; resolved: only with the
-    rule's «resolved» and when the user got the problem. Only enabled channels of a kind available now."""
+@dataclass
+class Plan:
+    """Where an event goes: send (now) and collect (for a summary, flaskspark.core.eventlog.digest), each a list of
+    (user id, channel, rule)."""
+
+    send: list = field(default_factory=list)
+    collect: list = field(default_factory=list)
+
+
+def plan(event: Event, resolved: bool = False, now: float | None = None, cfg=None, url: str | None = None) -> Plan:
+    """Where an event goes now: for users whose rule matches it (match()) and who may see it (its area; an event with
+    a user_id: that user only), not throttled; resolved: only with the rule's «resolved» and when the user got the
+    problem (or it was collected). Within the rule's window and with its conditions holding: send; else, with
+    `outside: collect`, collect; else nothing. Only enabled channels of a kind available now."""
     from ..models import NotifyChannel, NotifyRule
 
+    out = Plan()
     if event.severity == LOG:
-        return []
+        return out
     if cfg is None:
         from .. import config
 
@@ -537,7 +683,6 @@ def deliveries(event: Event, resolved: bool = False, now: float | None = None, c
     now = now or time.time()
     when = datetime.fromtimestamp(now)
     usable: dict[str, bool] = {}
-    out = []
     with _session(url) as s:
         by_user: dict[int, list[Rule]] = defaultdict(list)
         rules_q = db.select(NotifyRule).where(NotifyRule.enabled.is_(True))
@@ -547,7 +692,7 @@ def deliveries(event: Event, resolved: bool = False, now: float | None = None, c
             by_user[row.user_id].append(_rule(row))
         for user_id, rules in sorted(by_user.items()):
             rule = match(event, rules)
-            if rule is None or not rule.channels or not in_window(rule, when):
+            if rule is None or not rule.channels:
                 continue
             if not visible(event, user_areas(user_id, cfg, url)):
                 continue
@@ -555,6 +700,10 @@ def deliveries(event: Event, resolved: bool = False, now: float | None = None, c
                 if not rule.resolved or not _got_problem(s, user_id, event.id):
                     continue
             elif _throttled(s, user_id, event, rule.throttle_minutes, now):
+                continue
+            inside = in_window(rule, when) and condition_providers.holds(
+                rule.conditions, condition_providers.Context(user_id, event, now))
+            if not inside and rule.outside != COLLECT:
                 continue
             rows = s.scalars(db.select(NotifyChannel).where(NotifyChannel.user_id == user_id,
                                                             NotifyChannel.id.in_(rule.channels),
@@ -567,8 +716,15 @@ def deliveries(event: Event, resolved: bool = False, now: float | None = None, c
                 if row.kind not in usable:
                     usable[row.kind] = kind.usable(cfg)
                 if usable[row.kind]:
-                    out.append((user_id, _channel(row), rule))
+                    (out.send if inside else out.collect).append((user_id, _channel(row), rule))
     return out
+
+
+def deliveries(event: Event, resolved: bool = False, now: float | None = None, cfg=None,
+               url: str | None = None) -> list[tuple[int, UserChannel, Rule]]:
+    """(user id, channel, rule) for every channel an event goes to now (plan().send: within the rule's window and
+    conditions; what a rule collects for a summary is not in it)."""
+    return plan(event, resolved, now, cfg, url).send
 
 
 def window_text(rule: Rule) -> str:
@@ -577,8 +733,9 @@ def window_text(rule: Rule) -> str:
 
 
 __all__ = [
-    "ALL_DAYS", "BASE_SEVERITIES", "NotFound", "Rule", "SubscriptionError", "UserChannel", "add_channel", "build",
-    "channels_of", "delete_channel", "delete_rule", "deliveries", "get_channel", "in_window", "load_channel", "match",
-    "prune_sent", "record_sent", "record_test", "rules_of", "save_rule", "send_test", "throttle_key", "update_channel",
-    "user_areas", "visible", "window_text",
+    "ALL_DAYS", "AUTO", "BASE_SEVERITIES", "BUTTON", "COLLECT", "DROP", "NotFound", "OFF", "Plan", "Rule",
+    "SubscriptionError", "UserChannel", "Window", "add_channel", "build", "channels_of", "clean_actions",
+    "clean_conditions", "delete_channel", "delete_rule", "deliveries", "disable_channel", "get_channel", "in_window",
+    "load_channel", "match", "plan", "prune_sent", "record_sent", "record_test", "rules_of", "save_rule", "send_test",
+    "throttle_key", "update_channel", "user_areas", "visible", "window_text",
 ]

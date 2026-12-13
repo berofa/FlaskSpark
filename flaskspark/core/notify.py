@@ -26,7 +26,10 @@
   signed links when config.yaml `eventlog.base_url` is set); resolve(source, key) sends the resolved message to those
   who got the problem and asked for it. LOG events are only stored; without a rule nobody gets anything. Events no
   longer go to the global channels (those of the environment): they are for send() only. A user channel's message
-  goes through the queue like the others (job channel "user:<id>"), a toast (immediate kind) at once.
+  goes through the queue like the others (job channel "user:<id>"), a toast (immediate kind) at once. What a rule
+  collects outside its window goes into the summary (eventlog.digest, sent by the notifications service); actions a
+  rule runs automatically run once per event before the messages are rendered (eventlog.actions.run_auto), the others
+  are buttons as the rule says.
 
 A message: {ts, title, message, priority (1 min ... 5 urgent, ntfy's scale), tags, click, category, buttons
 [{label, url}] (optional)}.
@@ -42,6 +45,7 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -342,33 +346,50 @@ class Notifier:
         return event
 
     def send_event(self, event, url: str | None = None, now: float | None = None) -> bool:
-        """Send an event (as it is, not stored again) to its subscribers (eventlog.subscriptions.deliveries), rendered
-        for each channel in its user's language. True when every channel has it (sent, queued or in the outbox)."""
-        from .eventlog import RESOLVED, render, subscriptions
+        """Send an event (as it is, not stored again) to its subscribers (eventlog.subscriptions.plan), rendered for
+        each channel in its user's language, with the actions as each rule says (a button, run automatically once, or
+        neither); keep it for the summary where a rule collects it. True when every channel has it (sent, queued, in
+        the outbox or collected)."""
+        from .eventlog import RESOLVED, digest, render, subscriptions
 
         if self.enabled is not None and not self.enabled(event.type):
             log.info("muted (%s): %s", event.type, event.title)
             return True
         resolved = event.status == RESOLVED
+        now = now or time.time()
         try:
-            found = subscriptions.deliveries(event, resolved=resolved, now=now, cfg=self.cfg, url=url)
+            found = subscriptions.plan(event, resolved=resolved, now=now, cfg=self.cfg, url=url)
         except Exception as exc:  # noqa: BLE001 - e.g. the tables before the migration: the event stays in the log
             log.warning("event not sent (subscriptions not readable): %s", exc)
             return False
-        if not found:
+        if not found.send and not found.collect:
             log.info("no subscriber: %s", event.title)
             return True
         base = ((self.cfg.section("eventlog") or {}).get("base_url") or "").rstrip("/") if self.cfg else ""
         action_url = (lambda token: f"{base}/eventlog/action/{token}") if base else None
         key = f"event:{event.id}:{event.status}:{event.count}"
+        when = datetime.fromtimestamp(now)
+        done = {} if resolved else self._run_auto(event, found.send, when, url, now)
         ok, reached = True, set()
-        for user_id, info, _rule in found:
+        for user_id, info, rule in found.send:
             channel = subscriptions.build(info, self.cfg)
             if channel is None:
                 continue
-            msg = render.render(event, channel.render_kind, locale=user_language(user_id, url),
+            locale = user_language(user_id, url)
+            msg = render.render(self._as_rule_shows(event, rule, when), channel.render_kind, locale=locale,
                                 click="" if event.links else self.click, action_url=action_url)
-            entry = {"ts": event.last_ts or event.ts, "title": msg.title, "message": msg.text,
+            text = msg.text
+            if done:
+                from . import i18n
+                from .module import N_
+
+                lines = [i18n.gettext(N_("Done automatically: %(action)s (%(result)s)") if run.ok
+                                      else N_("Failed automatically: %(action)s (%(result)s)"), locale=locale,
+                                      action=self._action_label(event, name, locale), result=run.result or "-")
+                         for name, run in done.items()]
+                text = render.cut("\n".join(([text, ""] if text else []) + lines),
+                                  render.LIMITS.get(channel.render_kind, render.Limits()).text_bytes)
+            entry = {"ts": event.last_ts or event.ts, "title": msg.title, "message": text,
                      "priority": msg.priority, "tags": msg.tags, "click": msg.click, "category": event.type,
                      "severity": event.severity, "event_id": event.id, "user_id": user_id}
             if msg.buttons:
@@ -377,12 +398,63 @@ class Notifier:
                 reached.add(user_id)
             else:
                 ok = False
+        for user_id, info, rule in found.collect:
+            try:
+                shown = replace(event, status="") if resolved else event
+                digest.collect(user_id, info.id, rule, event, render.title_of(shown, user_language(user_id, url)),
+                               resolved=resolved, now=now, url=url)
+                reached.add(user_id)
+            except Exception as exc:  # noqa: BLE001 - the event stays in the log
+                log.warning("event not collected for user %s: %s", user_id, exc)
+                ok = False
         for user_id in reached:
             try:
                 subscriptions.record_sent(user_id, event, resolved=resolved, now=now, url=url)
             except Exception as exc:  # noqa: BLE001 - the message went out; only the record is missing
                 log.warning("notification to user %s not recorded: %s", user_id, exc)
         return ok
+
+    @staticmethod
+    def _as_rule_shows(event, rule, when):
+        """The event with only the actions this rule shows as buttons."""
+        from .eventlog import actions
+
+        if not event.actions or rule is None:
+            return event
+        return replace(event, actions=[a for a in event.actions if rule.action_mode(a, when) == actions.BUTTON])
+
+    @staticmethod
+    def _action_label(event, name: str, locale: str | None) -> str:
+        from . import i18n
+
+        label = next((a.label for a in event.actions if a.name == name), name)
+        return i18n.gettext(label, locale=locale)
+
+    @staticmethod
+    def _run_auto(event, deliveries, when, url, now) -> dict:
+        """Run the actions the delivering rules run automatically, once per event and action (the first rule that
+        asks runs it): action name -> eventlog.actions.AutoRun (only the ones run now)."""
+        from .eventlog import actions
+
+        done, rules = {}, {}
+        if not event.actions:
+            return done
+        for _user_id, _info, rule in deliveries:
+            if rule is not None:
+                rules.setdefault(rule.id, rule)
+        for action in event.actions:
+            for rule in rules.values():
+                if rule.action_mode(action, when) != actions.AUTO:
+                    continue
+                try:
+                    run = actions.run_auto(event, action.name, user_id=rule.user_id, rule_id=rule.id, now=now, url=url)
+                except Exception as exc:  # noqa: BLE001 - e.g. the table before the migration: no automatic run
+                    log.warning("event %s: action %s not run automatically: %s", event.id, action.name, exc)
+                    run = None
+                if run is not None:
+                    done[action.name] = run
+                break
+        return done
 
     def _send_user(self, channel: NotificationChannel, info, entry: dict, key: str) -> bool:
         """One user channel's message: at once (an immediate kind, e.g. toast), queued, sent, or kept in the outbox."""

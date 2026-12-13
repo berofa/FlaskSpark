@@ -23,7 +23,8 @@ class Core(Module):
     TABLES = ("core_settings", "core_role_area", "core_user_settings", "core_user_role", "core_module_chains",
               "core_accounts", "core_account_types", "core_shares", "core_share_members", "core_share_notices",
               "core_attachments", "core_events", "core_event_severities", "core_event_action_uses",
-              "core_notify_channels", "core_notify_rules", "core_notify_sent")
+              "core_notify_channels", "core_notify_rules", "core_notify_sent", "core_notify_digest", "core_notify_keys",
+              "core_event_action_runs")
     # The application's account the users' mail channels send with (flaskspark.core.eventlog.channels).
     APP_ACCOUNT_TYPES = ("smtp",)
     # An account as an item to share (flaskspark.core.accounts.sharing).

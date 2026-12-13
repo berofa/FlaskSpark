@@ -402,7 +402,7 @@ def test_the_events_own_link_wins_over_the_notifiers_click(log, tmp_path, monkey
             sent.append(entry)
 
     info = UserChannel(id=1, user_id=1, kind="fake", name="", settings={}, enabled=True)
-    monkeypatch.setattr(subscriptions, "deliveries", lambda event, **kw: [(1, info, None)])
+    monkeypatch.setattr(subscriptions, "plan", lambda event, **kw: subscriptions.Plan(send=[(1, info, None)]))
     monkeypatch.setattr(subscriptions, "build", lambda info, cfg=None: Channel())
     monkeypatch.setattr(subscriptions, "record_sent", lambda *a, **kw: None)
     notifier = notify.Notifier(Config({}), channels_=[], outbox_dir=tmp_path, click="https://app/")

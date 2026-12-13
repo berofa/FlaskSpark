@@ -10,6 +10,10 @@ message is valid (a day). A message that goes out more than notify.LATE_AFTER se
 its title. A message a channel refuses for good (notify.Undeliverable) is dropped with a log line. Several instances
 may run (other hosts too): each message goes to one.
 
+Summaries (flaskspark.core.eventlog.digest): every minute the service sends the summaries that are due (the events a
+rule collected outside its window), one message per user and channel, delivered directly; one that can't go out is
+tried again a minute later. Several instances: each summary goes out once (the rows are taken out first).
+
 NATS user "notify" (NATS_NOTIFY_USER / NATS_NOTIFY_PASSWORD): the stream JOBS (consumers notify-p1..3), the bucket
 jobs_done and its heartbeat ms.notifications.heartbeat.
 """
@@ -20,6 +24,7 @@ import asyncio
 import logging
 
 from flaskspark.core import notify
+from flaskspark.core.eventlog import digest
 from flaskspark.core.queue import Job, Skip, Worker
 from flaskspark.core.service import AsyncService
 
@@ -57,6 +62,27 @@ class NotificationsService(AsyncService):
             raise Skip(str(exc)) from exc
         log.info("sent%s (%s): %s", " late" if title != entry["title"] else "", name, entry["title"])
 
+    @staticmethod
+    def send_digest(info, channel: notify.NotificationChannel, entry: dict) -> bool:
+        """One summary over a user's channel: True when it went out (or was refused for good)."""
+        try:
+            channel.deliver(entry)
+        except notify.Undeliverable as exc:
+            log.error("user:%s refused the summary: %s (dropped)", info.id, exc)
+        except Exception as exc:  # noqa: BLE001 - kept for the next round
+            log.warning("user:%s: summary not sent (%s), tried again later", info.id, exc)
+            return False
+        return True
+
+    async def digests(self, every: float = digest.DIGEST_EVERY) -> None:
+        """Send the summaries that are due, every `every` seconds."""
+        while True:
+            try:
+                await asyncio.to_thread(digest.flush, None, None, self.send_digest)
+            except Exception as exc:  # noqa: BLE001 - e.g. the database is busy: next round
+                log.warning("notification summaries: %s", exc)
+            await asyncio.sleep(every)
+
     def details(self) -> dict:
         # the users' own channels (subscriptions) are read per message: the service is fine without global ones
         return {**self.worker.stats, "channels": sorted(self.channels), "user_channels": True, "ok": True}
@@ -71,7 +97,7 @@ class NotificationsService(AsyncService):
             log.warning("no global notification channel configured (e.g. NTFY_URL and NTFY_TOPIC): only the users' "
                         "own channels are served")
         await self.worker.start()
-        self.tasks = [asyncio.create_task(self.worker.run())]
+        self.tasks = [asyncio.create_task(self.worker.run()), asyncio.create_task(self.digests())]
 
     async def stop(self) -> None:
         self.worker.stop()

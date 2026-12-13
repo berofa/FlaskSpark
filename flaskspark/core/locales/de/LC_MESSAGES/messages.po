@@ -78,6 +78,10 @@ msgid "%(label)s: %(count)s instances"
 msgstr "%(label)s: %(count)s Instanzen"
 
 #, python-format
+msgid "%(label)s: choose one of the options."
+msgstr "%(label)s: wähle eine der Möglichkeiten."
+
+#, python-format
 msgid "%(label)s: no heartbeat"
 msgstr "%(label)s: kein Lebenszeichen"
 
@@ -136,6 +140,14 @@ msgstr "%(source)s (jeder Typ)"
 #, python-format
 msgid "%(streams)s streams, %(size)s MiB"
 msgstr "%(streams)s Streams, %(size)s MiB"
+
+#, python-format
+msgid "%(time)s %(title)s"
+msgstr "%(time)s %(title)s"
+
+#, python-format
+msgid "%(time)s %(title)s (resolved)"
+msgstr "%(time)s %(title)s (behoben)"
 
 #, python-format
 msgid "%(title)s (late, %(time)s)"
@@ -229,6 +241,9 @@ msgstr "Konten gibt es nur mit Anmeldung."
 msgid "Action not possible"
 msgstr "Aktion nicht möglich"
 
+msgid "Actions"
+msgstr "Aktionen"
+
 msgid "Add"
 msgstr "Hinzufügen"
 
@@ -253,6 +268,13 @@ msgstr "Administratoren dürfen immer alles nutzen."
 msgid "Alert"
 msgstr "Hinweisbox"
 
+msgid ""
+"All conditions must hold; one that is not known at the moment counts as not met. Otherwise the event counts as "
+"outside this time."
+msgstr ""
+"Alle Bedingungen müssen erfüllt sein; eine, die gerade nicht bekannt ist, gilt als nicht erfüllt. Sonst gilt das "
+"Ereignis als ausserhalb dieser Zeit."
+
 msgid "All dashboards"
 msgstr "Alle Dashboards"
 
@@ -275,6 +297,9 @@ msgstr "Alle"
 
 msgid "Area"
 msgstr "Bereich"
+
+msgid "As a button"
+msgstr "Als Knopf"
 
 msgid "As in the app"
 msgstr "Wie in der App"
@@ -306,6 +331,12 @@ msgstr "Beide leer: den ganzen Tag. Ein Ende vor dem Anfang reicht über Mittern
 
 msgid "Browser default"
 msgstr "Browser-Standard"
+
+msgid "Browser on this device"
+msgstr "Browser auf diesem Gerät"
+
+msgid "Browser push is not possible: the application has no key for it (APP_SECRET_KEY)."
+msgstr "Browser-Benachrichtigungen sind nicht möglich: Der Anwendung fehlt der Schlüssel dafür (APP_SECRET_KEY)."
 
 msgid "Bulleted list"
 msgstr "Aufzählung"
@@ -376,6 +407,9 @@ msgstr "Codeblock"
 
 msgid "Collapsible section"
 msgstr "Aufklappbarer Abschnitt"
+
+msgid "Collect for a summary"
+msgstr "Für eine Zusammenfassung sammeln"
 
 msgid "Colour mode"
 msgstr "Farbmodus"
@@ -479,11 +513,24 @@ msgstr "Beschreibung"
 msgid "Details"
 msgstr "Details"
 
+msgid "Device"
+msgstr "Gerät"
+
+msgid "Disable on this device"
+msgstr "Auf diesem Gerät ausschalten"
+
 msgid "Dismiss"
 msgstr "Ausblenden"
 
+msgid "Do not send"
+msgstr "Nicht senden"
+
 msgid "Done"
 msgstr "Erledigt"
+
+#, python-format
+msgid "Done automatically: %(action)s (%(result)s)"
+msgstr "Automatisch ausgeführt: %(action)s (%(result)s)"
 
 msgid "Download"
 msgstr "Herunterladen"
@@ -504,6 +551,9 @@ msgstr "«{name}» bearbeiten"
 msgid "Editing mode"
 msgstr "Bearbeitungsmodus"
 
+msgid "Enable on this device"
+msgstr "Auf diesem Gerät einschalten"
+
 msgid "Encryption"
 msgstr "Verschlüsselung"
 
@@ -512,6 +562,10 @@ msgstr "Fehler"
 
 msgid "Exceptions"
 msgstr "Ausnahmen"
+
+#, python-format
+msgid "Failed automatically: %(action)s (%(result)s)"
+msgstr "Automatisch fehlgeschlagen: %(action)s (%(result)s)"
 
 msgid "Failing"
 msgstr "Fehlerhaft"
@@ -713,6 +767,9 @@ msgstr "Menü"
 msgid "Mirror"
 msgstr "Spiegel"
 
+msgid "Mode"
+msgstr "Modus"
+
 msgid "Module"
 msgstr "Modul"
 
@@ -767,6 +824,9 @@ msgstr "Kein Kanal gewählt: Diese Ereignisse werden gar nicht gesendet."
 
 msgid "No channel yet: add one above."
 msgstr "Noch kein Kanal: Füge oben einen hinzu."
+
+msgid "No condition"
+msgstr "Keine Bedingung"
 
 msgid "No dashboards."
 msgstr "Keine Dashboards."
@@ -858,6 +918,19 @@ msgstr "Auf diesem Dashboard ist noch nichts."
 msgid "Notifications"
 msgstr "Benachrichtigungen"
 
+msgid "Notifications are off for this device."
+msgstr "Benachrichtigungen auf diesem Gerät sind aus."
+
+msgid "Notifications are on for this device."
+msgstr "Benachrichtigungen auf diesem Gerät sind ein."
+
+msgid ""
+"Notifications on this device, also when no page of the application is open. Every device you enable becomes a channel"
+" of its own."
+msgstr ""
+"Benachrichtigungen auf diesem Gerät, auch wenn keine Seite der Anwendung offen ist. Jedes Gerät, das du einschaltest,"
+" wird ein eigener Kanal."
+
 msgid "Notifications pile up"
 msgstr "Benachrichtigungen stauen sich"
 
@@ -867,8 +940,17 @@ msgstr "Nummerierung"
 msgid "OK"
 msgstr "OK"
 
+msgid "Off"
+msgstr "Aus"
+
+msgid "Only if"
+msgstr "Nur wenn"
+
 msgid "Only the owner can share this."
 msgstr "Teilen kann nur, wem es gehört."
+
+msgid "Only when collecting. Empty: as soon as the time above begins again."
+msgstr "Nur beim Sammeln. Leer: sobald die Zeit oben wieder beginnt."
 
 msgid "Only who joins sees it."
 msgstr "Erst wer beitritt, sieht es."
@@ -882,6 +964,9 @@ msgstr "Im Browser öffnen"
 #, python-brace-format
 msgid "Open {title}"
 msgstr "{title} öffnen"
+
+msgid "Outside this time"
+msgstr "Ausserhalb dieser Zeit"
 
 msgid "Own server"
 msgstr "Eigener Server"
@@ -988,6 +1073,9 @@ msgstr "Regel gespeichert."
 
 msgid "Rule switched on"
 msgstr "Regel eingeschaltet"
+
+msgid "Run automatically"
+msgstr "Automatisch ausführen"
 
 msgid "Run this action now?"
 msgstr "Diese Aktion jetzt ausführen?"
@@ -1156,6 +1244,18 @@ msgstr "Durchgestrichen"
 msgid "Subject"
 msgstr "Betreff"
 
+msgid "Subscription"
+msgstr "Abonnement"
+
+msgid "Summary at"
+msgstr "Zusammenfassung um"
+
+#, python-format
+msgid "Summary: %(num)s event"
+msgid_plural "Summary: %(num)s events"
+msgstr[0] "Zusammenfassung: %(num)s Ereignis"
+msgstr[1] "Zusammenfassung: %(num)s Ereignisse"
+
 msgid "Sun"
 msgstr "So"
 
@@ -1206,6 +1306,15 @@ msgstr "Das Access Token darf die API nicht lesen (Scope read_api oder api)."
 
 msgid "The address of the GitLab instance, without /api/v4."
 msgstr "Die Adresse der GitLab-Instanz, ohne /api/v4."
+
+#, python-format
+msgid "The browser could not subscribe: %(error)s"
+msgstr "Der Browser konnte sich nicht anmelden: %(error)s"
+
+msgid "The browser does not allow notifications for this application: allow them in its settings, then try again."
+msgstr ""
+"Der Browser erlaubt dieser Anwendung keine Benachrichtigungen: Erlaube sie in seinen Einstellungen und versuche es "
+"nochmals."
 
 #, python-format
 msgid "The checks fail: %(error)s"
@@ -1317,11 +1426,30 @@ msgstr ""
 "Diese Konten gehören der App, nicht einer Person: Die Dienste der Module verwenden sie für alle. Nur Admins sehen und"
 " ändern sie."
 
+msgid ""
+"This browser cannot receive notifications from this application here (push needs HTTPS and a browser that supports "
+"it)."
+msgstr ""
+"Dieser Browser kann hier keine Benachrichtigungen dieser Anwendung empfangen (dafür braucht es HTTPS und einen "
+"Browser, der es kann)."
+
 msgid "This channel works: the notifications of the event log reach you here."
 msgstr "Dieser Kanal funktioniert: Die Benachrichtigungen des Ereignisprotokolls erreichen dich hier."
 
 msgid "This deletes:"
 msgstr "Das wird gelöscht:"
+
+msgid "This device does not receive notifications yet."
+msgstr "Dieses Gerät empfängt noch keine Benachrichtigungen."
+
+msgid "This device receives notifications."
+msgstr "Dieses Gerät empfängt Benachrichtigungen."
+
+msgid "This device was enabled already: switched on again."
+msgstr "Dieses Gerät war schon eingetragen: wieder eingeschaltet."
+
+msgid "This is not a push subscription of a browser."
+msgstr "Das ist kein Push-Abonnement eines Browsers."
 
 msgid "This kind of channel is not available."
 msgstr "Diese Art von Kanal ist nicht verfügbar."
@@ -1348,6 +1476,9 @@ msgstr "Tipp"
 msgid "Title"
 msgstr "Titel"
 
+msgid "Too many conditions."
+msgstr "Zu viele Bedingungen."
+
 msgid "Topic"
 msgstr "Thema"
 
@@ -1357,11 +1488,20 @@ msgstr "Di"
 msgid "Type of event"
 msgstr "Art des Ereignisses"
 
+msgid "Unknown action mode."
+msgstr "Unbekannter Modus einer Aktion."
+
 msgid "Unknown action."
 msgstr "Unbekannte Aktion."
 
 msgid "Unknown channel."
 msgstr "Unbekannter Kanal."
+
+msgid "Unknown choice for outside the window."
+msgstr "Unbekannte Wahl für ausserhalb des Zeitfensters."
+
+msgid "Unknown condition."
+msgstr "Unbekannte Bedingung."
 
 msgid "Unknown kind of item to share."
 msgstr "Unbekannte Art zum Teilen."
@@ -1453,6 +1593,14 @@ msgstr "Mi"
 
 msgid "What"
 msgstr "Was"
+
+msgid ""
+"What happens with an action an event offers: a button in the message, run automatically (once per event, only where "
+"the source allows it; outside its time a button), or neither. A button outside its time is left out."
+msgstr ""
+"Was mit einer Aktion geschieht, die ein Ereignis anbietet: ein Knopf in der Nachricht, automatisch ausführen (einmal "
+"pro Ereignis, nur wo die Quelle es erlaubt; ausserhalb ihrer Zeit ein Knopf) oder keins von beidem. Ein Knopf "
+"ausserhalb seiner Zeit fällt weg."
 
 msgid ""
 "What modules the application no longer delivers left behind, and settings nothing uses any more. FlaskSpark never "
@@ -1725,6 +1873,9 @@ msgstr "Tabelle %(name)s (%(rows)s)"
 msgid "the oldest for %(age)s"
 msgstr "die älteste seit %(age)s"
 
+msgid "this device"
+msgstr "dieses Gerät"
+
 msgid "tile failed"
 msgstr "Kachel fehlgeschlagen"
 
@@ -1733,6 +1884,9 @@ msgstr "unbekannt"
 
 msgid "waiting"
 msgstr "wartet"
+
+msgid "with summary"
+msgstr "mit Zusammenfassung"
 
 msgid "works"
 msgstr "funktioniert"

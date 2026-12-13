@@ -10,23 +10,36 @@ POST /profile/notifications     {action, …} -> {message} or {error} (400; 404 
     delete_base {severity}                               throttle_minutes}
     save_rule {id?, kind ("source|type" or "source|"), subject, severity, channels, days, start, end, resolved,
                throttle_minutes, enabled}                delete_rule {id}
+    enable_webpush {subscription, name}                  disable_webpush {endpoint (the hash of the device)}
+  every rule also takes: outside ("drop" | "collect"), digest_time, conditions (["provider:value", …]) and per action
+  `action_mode.<name>` (auto | button | off), `action_days.<name>`, `action_start.<name>`, `action_end.<name>` (or
+  actions {name: {mode, days, start, end}}).
+GET  /sw.js                     the service worker of browser push (flaskspark/notify-sw.js; Service-Worker-Allowed: /)
 """
 
 from __future__ import annotations
 
-from flask import abort, jsonify, render_template, request
+from pathlib import Path
+
+from flask import abort, jsonify, render_template, request, send_file
 from flask_babel import gettext
 from flaskspark.views.flaskspark_method_view import FlaskSparkMethodView
 
 from flaskspark.core import config, eventlog
+from flaskspark.core.eventlog import actions as event_actions
 from flaskspark.core.eventlog import channels as channel_kinds
-from flaskspark.core.eventlog import subscriptions
+from flaskspark.core.eventlog import conditions as condition_providers
+from flaskspark.core.eventlog import subscriptions, webpush
 from flaskspark.core.module import N_
 from flaskspark.core.secrets import SecretKeyError
 from flaskspark.core.web import OPEN, get_access, user_id
 
 SEVERITY_LABELS = {eventlog.CRITICAL: N_("Critical"), eventlog.WARNING: N_("Warning"), eventlog.INFO: N_("Information")}
 DAY_LABELS = (N_("Mon"), N_("Tue"), N_("Wed"), N_("Thu"), N_("Fri"), N_("Sat"), N_("Sun"))
+MODE_LABELS = {event_actions.BUTTON: N_("As a button"), event_actions.AUTO: N_("Run automatically"),
+               event_actions.OFF: N_("Off")}
+SERVICE_WORKER_FILE = Path(__file__).resolve().parent.parent / "static" / "flaskspark" / "js" / "notify-sw.js"
+ACTION_FIELDS = ("action_mode.", "action_days.", "action_start.", "action_end.")
 
 
 def available() -> bool:
@@ -50,8 +63,39 @@ def _channel_data(channel, kinds: dict) -> dict:
     return {"id": channel.id, "kind": channel.kind, "name": channel.name, "settings": channel.settings,
             "enabled": channel.enabled, "tested": channel.tested, "test_error": channel.test_error,
             "has_secret": bool(channel.secret_enc), "label": gettext(kind.label) if kind else channel.kind,
-            "icon": kind.icon if kind else "bell", "fields": kind.fields if kind else (),
-            "secret_field": kind.secret if kind else None, "available": channel.kind in kinds}
+            "icon": kind.icon if kind else "bell", "fields": kind.form_fields() if kind else (),
+            "secret_field": kind.secret if kind else None, "available": channel.kind in kinds,
+            "endpoint": channel.settings.get("endpoint", "") if channel.kind == webpush.KIND.key else ""}
+
+
+def _webpush_key(kinds: dict) -> str:
+    """The public VAPID key for the page ("" without browser push, or when it can't be made: logged)."""
+    if webpush.KIND.key not in kinds:
+        return ""
+    try:
+        return webpush.public_key()
+    except Exception as exc:  # noqa: BLE001 - e.g. no APP_SECRET_KEY: the page says browser push is not possible
+        import logging
+
+        logging.getLogger(__name__).warning("web push: no key (%s)", exc)
+        return ""
+
+
+def _actions_of(body: dict) -> dict | None:
+    """The modes of actions of a form (fields action_mode.<name>, …) or of body["actions"]; None: none given."""
+    if isinstance(body.get("actions"), dict):
+        return body["actions"]
+    names = {key.split(".", 1)[1] for key in body if key.startswith("action_mode.")}
+    if not names:
+        return None
+    out = {}
+    for name in names:
+        setting = {"mode": body.get(f"action_mode.{name}"), "start": body.get(f"action_start.{name}"),
+                   "end": body.get(f"action_end.{name}")}
+        if f"action_days.{name}" in body:
+            setting["days"] = body[f"action_days.{name}"]
+        out[name] = setting
+    return out
 
 
 def _split_kind(value) -> tuple[str | None, str | None]:
@@ -86,9 +130,15 @@ class NotificationsPageView(FlaskSparkMethodView):
             options.append((f"{source}|", gettext("%(source)s (every type)", source=source)))
             options += [(f"{s}|{t}", f"{s} · {t}") for s, t in found if s == source]
         names = {c["id"]: c["name"] for c in mine}
+        providers = [(p.key, p.label, p.choices(cfg)) for p in condition_providers.providers().values()]
         return render_template("flaskspark/notifications.html", channels=mine, kinds=kinds, base=base,
                                exceptions=exceptions, kind_options=options, severity_labels=SEVERITY_LABELS,
-                               day_labels=DAY_LABELS,
+                               day_labels=DAY_LABELS, cfg=cfg, providers=providers,
+                               known_actions=event_actions.registered(), mode_labels=MODE_LABELS,
+                               webpush_key=_webpush_key(kinds),
+                               service_worker=(cfg.section("notifications") or {}).get("service_worker") or
+                               webpush.SERVICE_WORKER,
+                               condition_label=condition_providers.label_of,
                                channel_names=lambda rule: [names[c] for c in rule.channels if c in names])
 
     def post(self):
@@ -127,12 +177,31 @@ class NotificationsPageView(FlaskSparkMethodView):
         subscriptions.delete_channel(uid, body.get("id"))
         return jsonify({"message": gettext("Channel removed.")})
 
+    def _do_enable_webpush(self, uid, body, cfg):
+        if webpush.KIND.key not in channel_kinds.available(cfg):
+            return _fail(gettext("This kind of channel is not available."))
+        try:
+            _channel, created = webpush.enable(uid, body.get("subscription"), str(body.get("name") or "")[:100], cfg)
+        except channel_kinds.ChannelError as error:
+            return _fail(_message(error))
+        return jsonify({"message": gettext("Notifications are on for this device.") if created
+                        else gettext("This device was enabled already: switched on again.")})
+
+    def _do_disable_webpush(self, uid, body, cfg):
+        webpush.disable(uid, str(body.get("endpoint") or ""))
+        return jsonify({"message": gettext("Notifications are off for this device.")})
+
     # --- rules -------------------------------------------------------------------------------------------------------
     @staticmethod
-    def _rule_data(body: dict) -> dict:
-        data = {k: body.get(k) for k in ("channels", "start", "end", "resolved", "throttle_minutes")}
+    def _rule_data(body: dict, current=None) -> dict:
+        """The rule's data of a form; the modes of actions the form does not show stay as they are."""
+        data = {k: body.get(k) for k in ("channels", "start", "end", "resolved", "throttle_minutes", "outside",
+                                         "digest_time", "conditions")}
         if "days" in body:
             data["days"] = body["days"]
+        given = _actions_of(body)
+        kept = dict(current.actions) if current is not None else {}
+        data["actions"] = kept if given is None else {**kept, **given}
         return data
 
     def _do_save_base(self, uid, body, cfg):
@@ -140,7 +209,7 @@ class NotificationsPageView(FlaskSparkMethodView):
         if severity not in subscriptions.BASE_SEVERITIES:
             return _fail(gettext("Unknown severity."))
         current = next((r for r in subscriptions.rules_of(uid) if r.is_base and r.severity == severity), None)
-        subscriptions.save_rule(uid, {**self._rule_data(body), "severity": severity},
+        subscriptions.save_rule(uid, {**self._rule_data(body, current), "severity": severity},
                                 rule_id=current.id if current else None)
         return jsonify({"message": gettext("Rule saved.")})
 
@@ -153,7 +222,10 @@ class NotificationsPageView(FlaskSparkMethodView):
 
     def _do_save_rule(self, uid, body, cfg):
         source, type_ = _split_kind(body.get("kind"))
-        data = {**self._rule_data(body), "source": source, "type": type_, "subject": body.get("subject"),
+        current = None
+        if body.get("id"):
+            current = next((r for r in subscriptions.rules_of(uid) if str(r.id) == str(body.get("id"))), None)
+        data = {**self._rule_data(body, current), "source": source, "type": type_, "subject": body.get("subject"),
                 "severity": body.get("severity") or None, "enabled": body.get("enabled", True)}
         if not (source or type_ or str(body.get("subject") or "").strip()):
             return _fail(gettext("An exception needs a type, a source or a subject."))
@@ -163,3 +235,18 @@ class NotificationsPageView(FlaskSparkMethodView):
     def _do_delete_rule(self, uid, body, cfg):
         subscriptions.delete_rule(uid, body.get("id"))
         return jsonify({"message": gettext("Rule removed.")})
+
+
+class ServiceWorkerView(FlaskSparkMethodView):
+    """The service worker of browser push at the root (so it may control the whole application; flaskspark.core
+    .eventlog.webpush): shows the messages, also without an open page."""
+
+    url = "/sw.js"
+    endpoint = "core_service_worker"
+    area = OPEN
+
+    def get(self):
+        response = send_file(SERVICE_WORKER_FILE, mimetype="text/javascript", max_age=0)
+        response.headers["Service-Worker-Allowed"] = "/"
+        response.headers["Cache-Control"] = "no-cache"
+        return response

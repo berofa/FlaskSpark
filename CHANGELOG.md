@@ -29,6 +29,25 @@ All notable changes to this project are documented in this file.
   for_user=...)` let a page show a user their own events and those of no single user.
 - The core names `smtp` in `APP_ACCOUNT_TYPES`: «Settings › Accounts» offers the application's SMTP account.
 - `db.column_names(session, table)`.
+- Notifications per user, more of them (core migration `e3b8d5a1f0c6`):
+  - Channel kinds of modules on the same API as the core's: `ChannelKind(send=...)` (a plain function instead of
+    `build`), `test=` («Send test»), `add_template=` (a part of its own on the page), field kinds `select` (options
+    computed when shown and checked) and `hidden`, `help`, `check`; `channels.unregister()`,
+    `subscriptions.disable_channel()`.
+  - Browser push (`webpush`, `flaskspark.core.eventlog.webpush`, new dependency `pywebpush` in the extra `core`): a
+    channel per device, «Enable on this device» on «Profile › Notifications», the service worker `/sw.js`, the VAPID
+    key pair made once in `core_notify_keys` (private key encrypted), `notifications.webpush_subject`,
+    `notifications.service_worker`; an expired subscription switches its channel off.
+  - Summaries instead of dropping: a rule's `outside: collect` and `digest_time` keep events outside its window in
+    `core_notify_digest` and send them as one message per user and channel, at the digest time or when the window
+    opens (`flaskspark.core.eventlog.digest`, sent every minute by the notifications service).
+  - Conditions of rules from modules (`flaskspark.core.eventlog.conditions.register(ConditionProvider(...))`): all
+    must hold, an unknown answer counts as not met.
+  - Actions per rule: `auto` (run once per event when the rule delivers it, within the action's window, only for
+    `Action.auto`; recorded in `core_event_action_runs` and the event's `data["action_runs"]`), `button` (the
+    default), `off`; `actions.register(name, handler, label)`, `actions.registered()`, `actions.run_auto()`,
+    `actions.runs()`.
+  - `subscriptions.plan(event)` (send and collect); `eventlog.store.note_action()`.
 
 ### Changed
 - A rule's subject matches the event's subject exactly (any case), no longer any subject that contains it

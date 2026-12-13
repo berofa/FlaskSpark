@@ -22,6 +22,9 @@
                         flaskspark.core.eventlog.subscriptions)
     core_notify_rules   which events reach a user over which of their channels, and when
     core_notify_sent    what was sent to whom (throttling, «resolved» only after a problem was sent)
+    core_notify_digest  events collected outside a rule's window, sent later as one summary per user and channel
+    core_notify_keys    key pairs of the notifications (the VAPID key of browser push), the private key encrypted
+    core_event_action_runs  the actions of events that ran automatically (once per event and action)
 
 On the database API, not Flask-SQLAlchemy: the services read the settings too (config.load()) and load no Flask.
 Role and user ids point at FlaskSpark's tables (roles, user) without a foreign key: those exist only in an application
@@ -39,7 +42,7 @@ from .db import (JSON, BigInteger, Boolean, Float, Index, Integer, Mapped, Model
 TABLES = ("core_settings", "core_role_area", "core_user_settings", "core_user_role", "core_module_chains",
           "core_accounts", "core_account_types", "core_shares", "core_share_members", "core_share_notices",
           "core_attachments", "core_events", "core_event_severities", "core_event_action_uses", "core_notify_channels",
-          "core_notify_rules", "core_notify_sent")
+          "core_notify_rules", "core_notify_sent", "core_notify_digest", "core_notify_keys", "core_event_action_runs")
 
 
 class StoredSetting(Model):
@@ -292,10 +295,12 @@ class NotifyChannel(Model):
 
 
 class NotifyRule(Model):
-    """A user's rule: which events (a base rule: a severity only; an exception: source, type or subject contains,
-    optionally a severity) reach them over which of their channels (ids; [] = none), on which weekdays (0 = Monday)
-    and between start and end ("HH:MM", local time; both None = always), also when resolved, at most once per
-    throttle_minutes per problem."""
+    """A user's rule: which events (a base rule: a severity only; an exception: source, type or subject, optionally a
+    severity) reach them over which of their channels (ids; [] = none), on which weekdays (0 = Monday) and between
+    start and end ("HH:MM", local time; both None = always), also when resolved, at most once per throttle_minutes per
+    problem. outside: what happens outside the window ("drop", or "collect" into a summary at digest_time, None: when
+    the window opens); conditions: [{provider, value}] that must all hold (flaskspark.core.eventlog.conditions);
+    actions: {action name: {mode: auto|button|off, days, start, end}} (missing: button)."""
 
     __tablename__ = "core_notify_rules"
 
@@ -313,6 +318,10 @@ class NotifyRule(Model):
     throttle_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created: Mapped[float] = mapped_column(Float, nullable=False, default=time.time)
+    outside: Mapped[str] = mapped_column(String(8), nullable=False, default="drop")
+    digest_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    conditions: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    actions: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
 
 
 class NotifySent(Model):
@@ -329,3 +338,50 @@ class NotifySent(Model):
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     severity: Mapped[str] = mapped_column(String(16), nullable=False, default="")
     ts: Mapped[float] = mapped_column(Float, nullable=False, index=True)
+
+
+class NotifyDigest(Model):
+    """An event collected for a user's channel outside the window of the rule that matched it: sent with the others
+    of that user and channel as one summary when it is due (due: a time; None: when the rule's window opens).
+    resolved: the collected message is the «resolved» one; title: the event's title in the user's language, for when
+    the event is gone by then."""
+
+    __tablename__ = "core_notify_digest"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    channel_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    rule_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    event_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="")
+    title: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    ts: Mapped[float] = mapped_column(Float, nullable=False)
+    due: Mapped[float | None] = mapped_column(Float, nullable=True, index=True)
+
+
+class NotifyKey(Model):
+    """A key pair of the notifications (name "webpush": the VAPID key of browser push): the public key as it is
+    handed out, the private one encrypted (flaskspark.core.secrets)."""
+
+    __tablename__ = "core_notify_keys"
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    public: Mapped[str] = mapped_column(Text, nullable=False)
+    secret: Mapped[str] = mapped_column(Text, nullable=False)
+    created: Mapped[float] = mapped_column(Float, nullable=False, default=time.time)
+
+
+class EventActionRun(Model):
+    """An action of an event that a rule ran automatically: once per event and action (the primary key), with its
+    result (ok None: still running or the process stopped)."""
+
+    __tablename__ = "core_event_action_runs"
+
+    event_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    action: Mapped[str] = mapped_column(String(64), primary_key=True)
+    ts: Mapped[float] = mapped_column(Float, nullable=False)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rule_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    result: Mapped[str | None] = mapped_column(String(500), nullable=True)

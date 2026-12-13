@@ -4,9 +4,14 @@
     token = actions.sign(event.id, "shutdown")          # into the link
     result = actions.use(token, user_id=None)          # the link was opened: check, mark used, run the handler
 
-The handler of an action is registered by the module that offers it (register(name, handler)); it gets the event and
-returns a short text for the person. Running it where the work happens (e.g. over NATS at the source) is the
-handler's business.
+The handler of an action is registered by the module that offers it (register(name, handler, label)); it gets the
+event and returns a short text for the person. Running it where the work happens (e.g. over NATS at the source) is the
+handler's business. registered() lists the actions with a handler (the rules on «Profile › Notifications» offer a mode
+for each of them).
+
+Modes per rule (flaskspark.core.eventlog.subscriptions.Rule.actions): BUTTON (a signed link in the message, the
+default), AUTO (run_auto(): when a rule delivers the event, once per event and action, recorded in
+core_event_action_runs; the result goes into the event's data["action_runs"]), OFF.
 
 Token: base64url(JSON {e, a, x, n}) + "." + base64url(HMAC-SHA256), with flaskspark.core.secrets.signing_key("eventlog")
 (APP_SECRET_KEY, or APP_SECRET_KEY_EVENTLOG). n is a random nonce: a used one is stored (core_event_action_uses).
@@ -27,10 +32,13 @@ from .. import db, secrets
 from .model import Event
 
 SECRET_NAME = "eventlog"
+AUTO, BUTTON, OFF = "auto", "button", "off"
+MODES = (AUTO, BUTTON, OFF)
 VALID_FOR = 24 * 3600.0  # seconds a link works by default
 KEEP_USED = 7 * 24 * 3600.0  # used nonces are kept this long (longer than any link is valid)
 
 _handlers: dict[str, Callable[[Event, int | None], str]] = {}
+_labels: dict[str, str] = {}
 
 
 class ActionError(Exception):
@@ -45,9 +53,16 @@ class ActionRequest:
     nonce: str
 
 
-def register(name: str, handler: Callable[[Event, int | None], str]) -> None:
-    """The handler of an action: handler(event, user_id) -> text for the person (raises to refuse)."""
+def register(name: str, handler: Callable[[Event, int | None], str], label: str | None = None) -> None:
+    """The handler of an action: handler(event, user_id) -> text for the person (raises to refuse). label: how the
+    action is named on the page of the rules (an English source text; default: the name)."""
     _handlers[name] = handler
+    _labels[name] = label or name
+
+
+def registered() -> dict[str, str]:
+    """The actions with a handler: name -> label (an English source text), by name."""
+    return {name: _labels.get(name, name) for name in sorted(_handlers)}
 
 
 def handler(name: str) -> Callable | None:
@@ -128,3 +143,62 @@ def run(event_id: str, action: str, user_id: int | None = None, key: bytes | Non
     if action not in {a.name for a in event.actions}:
         raise ActionError(f"the event has no action {action!r}")
     return use(sign(event_id, action, valid_for=60, key=key), user_id, key=key, url=url)
+
+
+@dataclass
+class AutoRun:
+    """An action a rule ran automatically: ok and the handler's text (or the error)."""
+
+    action: str
+    ok: bool
+    result: str
+
+
+def run_auto(event: Event, action: str, user_id: int | None = None, rule_id: int | None = None,
+             now: float | None = None, url: str | None = None) -> AutoRun | None:
+    """Run an action of an event automatically, once per event and action (whoever's rule asks first: the row in
+    core_event_action_runs decides; None when it ran or runs already). The result (or the error) is recorded there and
+    in the event's data["action_runs"]. Never raises for the handler's errors."""
+    import logging
+
+    from ..models import EventActionRun
+    from .store import note_action
+
+    log = logging.getLogger(__name__)
+    now = now or time.time()
+    try:
+        with db.for_module(db.CORE, url).session() as s:
+            s.add(EventActionRun(event_id=event.id, action=action, ts=now, user_id=user_id, rule_id=rule_id))
+    except db.IntegrityError:
+        return None
+    run = _handlers.get(action)
+    if run is None:
+        ok, result = False, f"no handler for the action {action!r}"
+    else:
+        try:
+            ok, result = True, str(run(event, user_id) or "")
+        except Exception as exc:  # noqa: BLE001 - the error is the result
+            ok, result = False, str(exc) or type(exc).__name__
+    (log.info if ok else log.warning)("event %s: action %s ran automatically (rule %s): %s", event.id, action, rule_id,
+                                      result)
+    with db.for_module(db.CORE, url).session() as s:
+        row = s.get(EventActionRun, (event.id, action))
+        if row is not None:
+            row.ok, row.result = ok, result[:500]
+    try:
+        note_action(event.id, {"action": action, "ts": now, "ok": ok, "result": result[:500], "user_id": user_id,
+                               "rule_id": rule_id, "auto": True}, url=url)
+    except Exception as exc:  # noqa: BLE001 - the run is recorded; only the note is missing
+        log.warning("event %s: action %s not noted in the event (%s)", event.id, action, exc)
+    return AutoRun(action, ok, result)
+
+
+def runs(event_id: str, url: str | None = None) -> list[dict]:
+    """The automatic runs of an event's actions: [{action, ts, user_id, rule_id, ok, result}]."""
+    from ..models import EventActionRun
+
+    with db.for_module(db.CORE, url).session() as s:
+        return [{"action": r.action, "ts": r.ts, "user_id": r.user_id, "rule_id": r.rule_id, "ok": r.ok,
+                 "result": r.result}
+                for r in s.scalars(db.select(EventActionRun).where(EventActionRun.event_id == event_id)
+                                   .order_by(EventActionRun.ts))]

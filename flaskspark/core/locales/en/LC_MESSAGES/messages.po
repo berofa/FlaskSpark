@@ -75,6 +75,10 @@ msgid "%(label)s: %(count)s instances"
 msgstr ""
 
 #, python-format
+msgid "%(label)s: choose one of the options."
+msgstr ""
+
+#, python-format
 msgid "%(label)s: no heartbeat"
 msgstr ""
 
@@ -132,6 +136,14 @@ msgstr ""
 
 #, python-format
 msgid "%(streams)s streams, %(size)s MiB"
+msgstr ""
+
+#, python-format
+msgid "%(time)s %(title)s"
+msgstr ""
+
+#, python-format
+msgid "%(time)s %(title)s (resolved)"
 msgstr ""
 
 #, python-format
@@ -224,6 +236,9 @@ msgstr ""
 msgid "Action not possible"
 msgstr ""
 
+msgid "Actions"
+msgstr ""
+
 msgid "Add"
 msgstr ""
 
@@ -248,6 +263,11 @@ msgstr ""
 msgid "Alert"
 msgstr ""
 
+msgid ""
+"All conditions must hold; one that is not known at the moment counts as not met. Otherwise the event counts as "
+"outside this time."
+msgstr ""
+
 msgid "All dashboards"
 msgstr ""
 
@@ -266,6 +286,9 @@ msgid "Any"
 msgstr ""
 
 msgid "Area"
+msgstr ""
+
+msgid "As a button"
 msgstr ""
 
 msgid "As in the app"
@@ -297,6 +320,12 @@ msgid "Both empty: all day. An end before the start reaches past midnight."
 msgstr ""
 
 msgid "Browser default"
+msgstr ""
+
+msgid "Browser on this device"
+msgstr ""
+
+msgid "Browser push is not possible: the application has no key for it (APP_SECRET_KEY)."
 msgstr ""
 
 msgid "Bulleted list"
@@ -367,6 +396,9 @@ msgid "Code block"
 msgstr ""
 
 msgid "Collapsible section"
+msgstr ""
+
+msgid "Collect for a summary"
 msgstr ""
 
 msgid "Colour mode"
@@ -471,10 +503,23 @@ msgstr ""
 msgid "Details"
 msgstr ""
 
+msgid "Device"
+msgstr ""
+
+msgid "Disable on this device"
+msgstr ""
+
 msgid "Dismiss"
 msgstr ""
 
+msgid "Do not send"
+msgstr ""
+
 msgid "Done"
+msgstr ""
+
+#, python-format
+msgid "Done automatically: %(action)s (%(result)s)"
 msgstr ""
 
 msgid "Download"
@@ -496,6 +541,9 @@ msgstr ""
 msgid "Editing mode"
 msgstr ""
 
+msgid "Enable on this device"
+msgstr ""
+
 msgid "Encryption"
 msgstr ""
 
@@ -503,6 +551,10 @@ msgid "Error"
 msgstr ""
 
 msgid "Exceptions"
+msgstr ""
+
+#, python-format
+msgid "Failed automatically: %(action)s (%(result)s)"
 msgstr ""
 
 msgid "Failing"
@@ -703,6 +755,9 @@ msgstr ""
 msgid "Mirror"
 msgstr ""
 
+msgid "Mode"
+msgstr ""
+
 msgid "Module"
 msgstr ""
 
@@ -756,6 +811,9 @@ msgid "No channel chosen: these events are not sent at all."
 msgstr ""
 
 msgid "No channel yet: add one above."
+msgstr ""
+
+msgid "No condition"
 msgstr ""
 
 msgid "No dashboards."
@@ -846,6 +904,17 @@ msgstr ""
 msgid "Notifications"
 msgstr ""
 
+msgid "Notifications are off for this device."
+msgstr ""
+
+msgid "Notifications are on for this device."
+msgstr ""
+
+msgid ""
+"Notifications on this device, also when no page of the application is open. Every device you enable becomes a channel"
+" of its own."
+msgstr ""
+
 msgid "Notifications pile up"
 msgstr ""
 
@@ -855,7 +924,16 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
+msgid "Off"
+msgstr ""
+
+msgid "Only if"
+msgstr ""
+
 msgid "Only the owner can share this."
+msgstr ""
+
+msgid "Only when collecting. Empty: as soon as the time above begins again."
 msgstr ""
 
 msgid "Only who joins sees it."
@@ -869,6 +947,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Open {title}"
+msgstr ""
+
+msgid "Outside this time"
 msgstr ""
 
 msgid "Own server"
@@ -975,6 +1056,9 @@ msgid "Rule saved."
 msgstr ""
 
 msgid "Rule switched on"
+msgstr ""
+
+msgid "Run automatically"
 msgstr ""
 
 msgid "Run this action now?"
@@ -1144,6 +1228,18 @@ msgstr ""
 msgid "Subject"
 msgstr ""
 
+msgid "Subscription"
+msgstr ""
+
+msgid "Summary at"
+msgstr ""
+
+#, python-format
+msgid "Summary: %(num)s event"
+msgid_plural "Summary: %(num)s events"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "Sun"
 msgstr ""
 
@@ -1193,6 +1289,13 @@ msgid "The access token may not read the API (scope read_api or api)."
 msgstr ""
 
 msgid "The address of the GitLab instance, without /api/v4."
+msgstr ""
+
+#, python-format
+msgid "The browser could not subscribe: %(error)s"
+msgstr ""
+
+msgid "The browser does not allow notifications for this application: allow them in its settings, then try again."
 msgstr ""
 
 #, python-format
@@ -1299,10 +1402,27 @@ msgid ""
 "see and change them."
 msgstr ""
 
+msgid ""
+"This browser cannot receive notifications from this application here (push needs HTTPS and a browser that supports "
+"it)."
+msgstr ""
+
 msgid "This channel works: the notifications of the event log reach you here."
 msgstr ""
 
 msgid "This deletes:"
+msgstr ""
+
+msgid "This device does not receive notifications yet."
+msgstr ""
+
+msgid "This device receives notifications."
+msgstr ""
+
+msgid "This device was enabled already: switched on again."
+msgstr ""
+
+msgid "This is not a push subscription of a browser."
 msgstr ""
 
 msgid "This kind of channel is not available."
@@ -1330,6 +1450,9 @@ msgstr ""
 msgid "Title"
 msgstr ""
 
+msgid "Too many conditions."
+msgstr ""
+
 msgid "Topic"
 msgstr ""
 
@@ -1339,10 +1462,19 @@ msgstr ""
 msgid "Type of event"
 msgstr ""
 
+msgid "Unknown action mode."
+msgstr ""
+
 msgid "Unknown action."
 msgstr ""
 
 msgid "Unknown channel."
+msgstr ""
+
+msgid "Unknown choice for outside the window."
+msgstr ""
+
+msgid "Unknown condition."
 msgstr ""
 
 msgid "Unknown kind of item to share."
@@ -1434,6 +1566,11 @@ msgid "Wed"
 msgstr ""
 
 msgid "What"
+msgstr ""
+
+msgid ""
+"What happens with an action an event offers: a button in the message, run automatically (once per event, only where "
+"the source allows it; outside its time a button), or neither. A button outside its time is left out."
 msgstr ""
 
 msgid ""
@@ -1703,6 +1840,9 @@ msgstr ""
 msgid "the oldest for %(age)s"
 msgstr ""
 
+msgid "this device"
+msgstr ""
+
 msgid "tile failed"
 msgstr ""
 
@@ -1710,6 +1850,9 @@ msgid "unknown"
 msgstr ""
 
 msgid "waiting"
+msgstr ""
+
+msgid "with summary"
 msgstr ""
 
 msgid "works"

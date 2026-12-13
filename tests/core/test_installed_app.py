@@ -139,8 +139,9 @@ def test_the_cores_chain_brings_accounts_shares_attachments_and_the_event_log(cf
     migrations.upgrade(cfg, url)
     assert {"core_accounts", "core_account_types", "core_shares", "core_share_members", "core_share_notices",
             "core_attachments", "core_events", "core_event_severities", "core_event_action_uses",
-            "core_notify_channels", "core_notify_rules", "core_notify_sent"} <= _tables(url)
-    assert "c7e2a9f4d1b8" in _versions(url)  # the core's head
+            "core_notify_channels", "core_notify_rules", "core_notify_sent", "core_notify_digest", "core_notify_keys",
+            "core_event_action_runs"} <= _tables(url)
+    assert "e3b8d5a1f0c6" in _versions(url)  # the core's head
     assert migrations.differences(cfg, url) == {}
 
 
