@@ -325,12 +325,15 @@ class Notifier:
     # --- events (flaskspark.core.eventlog) -------------------------------------------------------------------------
     def report(self, event, resolved: bool = False, url: str | None = None):
         """Store an event in the event log and send it to its subscribers when it is new or became more severe
-        (not LOG events, not muted types: `enabled(event.type)`). Returns eventlog.Reported."""
+        (not LOG events, not muted types: `enabled(event.type)`), unless it belongs to an incident, waits for the
+        collection window or falls into a maintenance (eventlog.incidents). Returns eventlog.Reported."""
         from . import eventlog
 
+        from .eventlog import incidents
+
         done = eventlog.report(event, resolved=resolved, cfg=self.cfg, url=url)
-        if (done.created or done.escalated) and done.event.severity != eventlog.LOG:
-            self.send_event(done.event, url=url)
+        if incidents.on_report(done, cfg=self.cfg, url=url):
+            self.send_event(incidents.message(done.event, url=url), url=url)
         return done
 
     def resolve(self, source: str, key: str, summary: str | None = None, params: dict | None = None,
@@ -340,8 +343,10 @@ class Notifier:
         Returns the event or None."""
         from . import eventlog
 
+        from .eventlog import incidents
+
         event = eventlog.resolve(source, key, summary, params, user_id=user_id, url=url)
-        if event is not None and event.severity != eventlog.LOG:
+        if event is not None and incidents.on_resolve(event, cfg=self.cfg, url=url):
             self.send_event(event, url=url)
         return event
 

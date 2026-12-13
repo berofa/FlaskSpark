@@ -2134,6 +2134,35 @@ channels.register(channels.ChannelKind(
 - **Who**: only users who may see an event: their role may use its area (admins everything; an event without an area goes to admins only); an event with a `user_id` only to that user. `subscriptions.user_areas(user_id)` answers outside a request too.
 - **Delivery**: `subscriptions.plan(event, resolved=False)` gives `.send` and `.collect`, each (user, channel, rule) (`subscriptions.deliveries()`: `.send` only); the Notifier runs the automatic actions, renders each message in the user's language (their personal language, else the application's) and queues it with the job channel `user:<id>` (the notifications service reads the channel per message, and runs without global channels too), or sends it at once / keeps it in the outbox without the queue. What was sent is kept 30 days (`core_notify_sent`) for the pause and so «resolved» goes only to users who got the problem.
 
+#### Incidents, maintenance, verified resolve
+
+`flaskspark.core.eventlog.incidents` (used by the Notifier; settings in `eventlog`: `collect_seconds` 120,
+`verify_delay` 60, `verify_every` 60, `verify_hours` 6):
+
+- **Topology** (`eventlog.topology`): the application registers providers `topology.register(name, fn)` with
+  `fn() -> {child: [parents]}` (e.g. hypervisor → guests, container host → containers) and a normalizer
+  `topology.register_normalizer(fn)` (e.g. `web1.example.internal:9100` → `web1`); the notifications service asks
+  them every 5 minutes and keeps the edges in `core_event_topology`. A failing provider keeps what it said last.
+- **Incidents**: a critical event goes out at once; later events of related subjects (ancestors or descendants)
+  attach to it as sub-events without a message of their own. A warning or info of a subject the topology knows waits
+  for the collection window and goes out as one message with an «Affected: N (…)» line; a critical event of the
+  same incident sends it at once; a parent taking over waiting children sends one message for all. Events of
+  subjects the topology does not know and of a single user (`user_id`) go out at once, as before.
+- **Verified resolve**: `incidents.register_check(fn)` with `fn(event, sub_events) -> CheckResult(ok, missing)`
+  (`None`: no opinion). The resolved message of an incident with a known subject waits `verify_delay`, then the
+  checks run every `verify_every` seconds: «Partly resolved: …» once with what is missing, «Resolved» when all pass,
+  given up after `verify_hours`.
+- **Maintenance** (`eventlog.maintenance`, `core_event_maintenance`): `maintenance.start(subject, minutes, reason,
+  by)` (1–1440 minutes, always with an end), `end(id)`, `end_all()`, `active()`, `covering(subject)`. Events of the
+  subject and of what depends on it are kept without notifying; what is still open at the end is notified then.
+  Command line `<app> maintenance start <subject> <minutes> [--reason] [--by] | end [id] [--all] | list`; NATS
+  requests on `eventlog.maintenance` (`{"op": "start" | "end" | "end_all" | "list", …}`, answered by the
+  notifications service; its NATS user needs to subscribe there and `allow_responses`).
+- **Rules for the sources** (`eventlog.actionrules`): the notifications service writes every enabled rule with its
+  action settings into the NATS bucket `event_actions` (key per source, `_all` for rules without one; its user needs
+  `$KV.event_actions.>` and the JetStream API), so a source that acts on its own (e.g. shuts a host down at night)
+  decides like the application, also while the application is down (`flaskspark-event kv … --cache`).
+
 ### Event gateway
 Events from outside the application (monitoring, hypervisors, container managers, home automation, cron jobs on other hosts) go into one JetStream stream, and the application's notifications service takes them from there into the [event log](#event-log). Three parts:
 
@@ -2180,7 +2209,16 @@ flaskspark-event run --source backup --type backup.run --key backup:nightly --ti
     -- /usr/local/bin/backup --all       # exit code passed on
 flaskspark-event flush                   # send what waits in the spool
 flaskspark-event spool                   # list it
+flaskspark-event send ... --action security.shutdown="Shut down:auto"   # an action (a button where it is shown)
+flaskspark-event kv event_actions backup --cache /var/lib/x/rules.json  # an entry of a key-value bucket
+flaskspark-event request eventlog.maintenance '{"op": "list"}'          # a NATS request, prints the answer
+flaskspark-event serve host.shutdown -- /usr/local/bin/handler          # answers requests with a command
 ```
+
+- `kv` prints the value (exit 3: no such key); with `--cache` it keeps a copy and prints it while NATS can't be
+  reached. `serve` hands each request to the command on stdin; its stdout (JSON) is the answer, else
+  `{"ok": false, "error": …}` (`--timeout`, default 60 s; `--queue` for a queue group). The NATS user needs the rights
+  for these subjects (`allow_responses` for `serve`).
 
 - `send` prints `nats`, `gateway` or `spooled`; exit code 2 for an invalid event, 1 when it can't even be spooled.
 - `run` runs the command (its output passes through), then reports: failed (exit code ≠ 0) → an event of `--failed-severity` (default `critical`) with the exit code, start, duration and the last 20 lines of output (with `--key` a problem); succeeded → with `--key` the problem is resolved, without one an event of `--success-severity` (default `log`, `none`: nothing). It exits with the command's exit code.
