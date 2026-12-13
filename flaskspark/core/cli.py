@@ -79,6 +79,18 @@ def main(argv: list[str] | None = None) -> None:
     restore = sub.add_parser("backup-restore", help="restore a database backup (services stopped)")
     restore.add_argument("file")
     restore.add_argument("--yes", action="store_true", help="do not ask")
+    maint = sub.add_parser("maintenance", help="maintenance of a subject: its events only kept, nobody notified")
+    maint_sub = maint.add_subparsers(dest="maintenance_command", required=True)
+    m_start = maint_sub.add_parser("start", help="start one (it has an end)")
+    m_start.add_argument("subject", help="e.g. a host; what depends on it (topology) is covered too")
+    m_start.add_argument("minutes", type=float)
+    m_start.add_argument("--reason", default="")
+    m_start.add_argument("--by", default="cli")
+    m_end = maint_sub.add_parser("end", help="end one early, or all (--all)")
+    m_end.add_argument("id", nargs="?", type=int)
+    m_end.add_argument("--all", action="store_true")
+    m_end.add_argument("--by", default="cli")
+    maint_sub.add_parser("list", help="the active ones")
     words = list(sys.argv[1:] if argv is None else argv)
     if words and not words[0].startswith("-") and words[0] not in sub.choices:
         commands = module_commands(config.load())
@@ -134,6 +146,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(_db(args, cfg))
     elif args.command == "data":
         sys.exit(_data(args, cfg))
+    elif args.command == "maintenance":
+        sys.exit(_maintenance(args))
 
 
 def module_commands(cfg) -> dict:
@@ -275,6 +289,47 @@ def _db(args, cfg) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 2
+
+
+def _maintenance(args) -> int:
+    """maintenance start|end|list: in the database (the notifications service sends what is still open afterwards)."""
+    from datetime import datetime
+
+    from .eventlog import maintenance
+
+    def show(m) -> str:
+        until = datetime.fromtimestamp(m.ends).strftime("%Y-%m-%d %H:%M")
+        return f"#{m.id} {m.subject} until {until}" + (f" ({m.reason})" if m.reason else "") + \
+            (f", by {m.created_by}" if m.created_by else "")
+
+    if args.maintenance_command == "start":
+        try:
+            print("started:", show(maintenance.start(args.subject, args.minutes, args.reason, by=args.by)))
+        except maintenance.MaintenanceError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        return 0
+    if args.maintenance_command == "end":
+        if args.all:
+            ended = maintenance.end_all(by=args.by)
+            for m in ended:
+                print("ended:", show(m))
+            print(f"{len(ended)} ended.")
+            return 0
+        if args.id is None:
+            print("give an id or --all", file=sys.stderr)
+            return 2
+        m = maintenance.end(args.id, by=args.by)
+        if m is None:
+            print(f"no active maintenance #{args.id}", file=sys.stderr)
+            return 1
+        print("ended:", show(m))
+        return 0
+    found = maintenance.active()
+    for m in found:
+        print(show(m))
+    print(f"{len(found)} active.")
+    return 0
 
 
 def _guard_check(cfg) -> int:

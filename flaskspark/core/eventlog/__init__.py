@@ -21,8 +21,15 @@ form, stored with severity and status, shown and sent the same way everywhere.
 - **Status**: an event with a key is a problem: open -> acknowledged -> resolved. While it is active, the same source
   and key update it (count, last_ts, texts; the severity only rises) instead of adding a row. An event without a key
   has nothing to resolve (status "none").
-- **Incidents**: an event can belong to another one (attach(event_id, incident_id), children(incident_id)): the
-  incident tells, its events are shown with it.
+- **Incidents** (incidents.py): an event can belong to another one (attach(event_id, incident_id),
+  children(incident_id)): the incident tells, its events are shown with it. The Notifier files events into incidents
+  by the topology (topology.py: what depends on what, from the application's providers), lets warnings and infos of
+  known subjects wait for the collection window, sends critical ones at once, and sends the resolved message of an
+  incident only once the application's checks pass («partly resolved» until then).
+- **Maintenance** (maintenance.py): a subject (and what depends on it) under maintenance: its events are only kept;
+  what is still open at the end is notified then. Command line `maintenance`, NATS requests on eventlog.maintenance.
+- **Rules for the sources** (actionrules.py): the rules' action settings in the NATS bucket event_actions, for sources
+  that act on their own (e.g. shut a host down at night).
 - **Retention**: resolved events and those without a key are removed after `eventlog.retention_days` (per severity,
   RETENTION_DAYS); active problems stay. report() prunes at most once an hour.
 - **Rendering** (render.render(event, kind)): one look for ntfy, mail and chat messages, within their limits.
@@ -37,14 +44,15 @@ form, stored with severity and status, shown and sent the same way everywhere.
   JetStream stream EVENTS; the notifications service reports them (config.yaml `notifications.intake`).
 
 Tables: core_events, core_event_severities, core_event_action_uses, core_event_action_runs, core_notify_channels,
-core_notify_rules, core_notify_sent, core_notify_digest, core_notify_keys (flaskspark.core.models).
+core_notify_rules, core_notify_sent, core_notify_digest, core_notify_keys, core_event_maintenance, core_event_topology
+(flaskspark.core.models).
 """
 
 from __future__ import annotations
 
 from .model import (ACKNOWLEDGED, ACTIVE, CRITICAL, INFO, LOG, NONE, OPEN, RESOLVED, SEVERITIES, WARNING, Action,
                     Event, EventError, more_severe)
-from . import channels, conditions, digest, subscriptions, webpush
+from . import actionrules, channels, conditions, digest, incidents, maintenance, subscriptions, topology, webpush
 from .store import (RETENTION_DAYS, Reported, acknowledge, attach, children, get, kinds, prune, query, report, resolve,
                     retention, set_severity, severities, severity_for)
 
@@ -52,5 +60,6 @@ __all__ = [
     "ACKNOWLEDGED", "ACTIVE", "CRITICAL", "INFO", "LOG", "NONE", "OPEN", "RESOLVED", "SEVERITIES", "WARNING", "Action",
     "Event", "EventError", "more_severe", "RETENTION_DAYS", "Reported", "acknowledge", "attach", "children", "get",
     "kinds", "prune", "query", "report", "resolve", "retention", "set_severity", "severities", "severity_for",
-    "channels", "conditions", "digest", "subscriptions", "webpush",
+    "actionrules", "channels", "conditions", "digest", "incidents", "maintenance", "subscriptions", "topology",
+    "webpush",
 ]

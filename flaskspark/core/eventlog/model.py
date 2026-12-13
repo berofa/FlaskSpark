@@ -68,6 +68,10 @@ class Event:
     acknowledged_ts: float | None = None
     acknowledged_by: int | None = None
     resolved_ts: float | None = None
+    notify_at: float | None = None  # the notification waits for the collection window (incidents)
+    verify_at: float | None = None  # a resolved incident is checked then
+    verify_state: str = ""  # pending, partial, ok, given_up
+    maintenance_id: int | None = None  # reported during this maintenance: kept, not sent
 
     def check(self) -> None:
         if not self.source or not self.type or not self.title:

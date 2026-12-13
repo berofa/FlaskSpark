@@ -1969,3 +1969,17 @@ msgid ""
 "and stays after later sign-ins, until it is set back. Users appear after their first sign-in."
 msgstr ""
 
+msgid "Affected"
+msgstr ""
+
+msgid "Not yet"
+msgstr ""
+
+msgid "Partly resolved: %(what)s"
+msgstr ""
+
+msgid "Maintenance of %(subject)s: %(minutes)s min"
+msgstr ""
+
+msgid "Maintenance of %(subject)s ended"
+msgstr ""

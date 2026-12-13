@@ -2005,3 +2005,17 @@ msgstr ""
 "sofort und bleibt auch nach weiteren Anmeldungen, bis sie zurückgesetzt wird. Benutzer erscheinen nach ihrer ersten "
 "Anmeldung."
 
+msgid "Affected"
+msgstr "Betroffen"
+
+msgid "Not yet"
+msgstr "Noch nicht"
+
+msgid "Partly resolved: %(what)s"
+msgstr "Teilweise behoben: %(what)s"
+
+msgid "Maintenance of %(subject)s: %(minutes)s min"
+msgstr "Wartung von %(subject)s: %(minutes)s min"
+
+msgid "Maintenance of %(subject)s ended"
+msgstr "Wartung von %(subject)s beendet"

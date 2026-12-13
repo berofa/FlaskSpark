@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Incidents (`flaskspark.core.eventlog.incidents`): the Notifier files events into incidents by a topology of the
+  subjects (`eventlog.topology`: providers the application registers, a normalizer, stored in `core_event_topology`).
+  Critical events go out at once, related later ones become sub-events without a message of their own; warnings and
+  infos of subjects the topology knows wait for the collection window (`eventlog.collect_seconds`, 120) and go out as
+  one message with an «Affected» line. The resolved message of such an incident waits for the application's checks
+  (`incidents.register_check`; «Partly resolved» with what is missing until then, `eventlog.verify_delay`,
+  `verify_every`, `verify_hours`). Events of unknown subjects and of single users go out at once, as before.
+- Maintenance (`eventlog.maintenance`, `core_event_maintenance`): a subject and what depends on it, with an end (at
+  most a day); its events are only kept, what is still open at the end is notified then. Command line
+  `maintenance start|end|list`, NATS requests on `eventlog.maintenance` (the notifications service answers).
+- Rules for the sources (`eventlog.actionrules`): the notifications service writes the rules' action settings into the
+  NATS bucket `event_actions` (key per source, `_all` for rules without one), for sources that act on their own.
+
 ## [1.3.1] - 2026-12-13
 
 ### Changed
