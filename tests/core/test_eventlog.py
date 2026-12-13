@@ -362,3 +362,50 @@ def test_an_action_runs_from_a_page_once_per_click(log):
         actions.run(event.id, "host.shutdown", key=KEY)
     with pytest.raises(actions.ActionError, match="gone"):
         actions.run("missing", "page.restart", key=KEY)
+
+
+# --- events of one user -------------------------------------------------------------------------------------------
+def test_an_event_of_one_user_keeps_its_user_and_its_own_key(log):
+    mine = eventlog.report(problem(user_id=7, ts=100.0))
+    assert mine.event.user_id == 7 and eventlog.get(mine.event.id).user_id == 7
+    again = eventlog.report(problem(user_id=7, ts=160.0))
+    assert not again.created and again.event.id == mine.event.id and again.event.user_id == 7
+    other = eventlog.report(problem(user_id=8, ts=170.0))  # the same key of another user: another problem
+    everyone = eventlog.report(problem(ts=180.0))
+    assert other.created and everyone.created and everyone.event.user_id is None
+    assert eventlog.resolve("monitor", "host.down:web", user_id=8).id == other.event.id
+    assert eventlog.get(mine.event.id).status == eventlog.OPEN
+    assert eventlog.resolve("monitor", "host.down:web").id == everyone.event.id
+
+
+def test_a_page_shows_a_user_their_own_events_and_those_of_nobody(log):
+    eventlog.report(Event(source="s", type="mine", title="Mine", user_id=1, area="a"))
+    eventlog.report(Event(source="s", type="theirs", title="Theirs", user_id=2, area="a"))
+    eventlog.report(Event(source="s", type="all", title="All", area="a"))
+    assert {e.title for e in eventlog.query(areas=["a"], for_user=1)} == {"Mine", "All"}
+    assert {e.title for e in eventlog.query(user_id=2)} == {"Theirs"}
+    assert {e.title for e in eventlog.query()} == {"Mine", "Theirs", "All"}  # admins: everything
+    assert eventlog.kinds(["a"], for_user=1) == [("s", "all"), ("s", "mine")]
+
+
+def test_the_events_own_link_wins_over_the_notifiers_click(log, tmp_path, monkeypatch):
+    from flaskspark.core.eventlog import subscriptions
+    from flaskspark.core.eventlog.channels import UserChannel
+
+    sent = []
+
+    class Channel:
+        render_kind = "ntfy"
+        kind = "fake"
+
+        def deliver(self, entry, title=None):
+            sent.append(entry)
+
+    info = UserChannel(id=1, user_id=1, kind="fake", name="", settings={}, enabled=True)
+    monkeypatch.setattr(subscriptions, "deliveries", lambda event, **kw: [(1, info, None)])
+    monkeypatch.setattr(subscriptions, "build", lambda info, cfg=None: Channel())
+    monkeypatch.setattr(subscriptions, "record_sent", lambda *a, **kw: None)
+    notifier = notify.Notifier(Config({}), channels_=[], outbox_dir=tmp_path, click="https://app/")
+    notifier.report(problem(key=None, links=[("Chart", "https://app/chart/BTC")]))
+    notifier.report(problem(key=None, type="other"))
+    assert [e["click"] for e in sent] == ["https://app/chart/BTC", "https://app/"]

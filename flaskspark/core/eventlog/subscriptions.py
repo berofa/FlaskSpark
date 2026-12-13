@@ -11,7 +11,8 @@ Without a rule a user gets nothing; the events stay in the event log either way.
   message goes out too, and a throttle (minutes: the same problem again within it is not sent again; a higher
   severity always is).
 - Who may get an event: only users who may see it, i.e. whose role may use its area (admins: everything; an event
-  without an area: admins only), read outside a request too (user_areas()).
+  without an area: admins only), read outside a request too (user_areas()). An event of one user (user_id) goes to
+  that user only (still by their rules and areas), never to anyone else, admins included.
 - Sent (core_notify_sent): what went to whom, for the throttle and so «resolved» goes only to users who got the
   problem. Rows older than SENT_DAYS go.
 
@@ -523,7 +524,7 @@ def _maybe_prune(url) -> None:
 def deliveries(event: Event, resolved: bool = False, now: float | None = None, cfg=None,
                url: str | None = None) -> list[tuple[int, UserChannel, Rule]]:
     """(user id, channel, rule) for every channel an event goes to now: users whose rule matches it (match()), who
-    may see it (its area), within the rule's window (outside: not sent), not throttled; resolved: only with the
+    may see it (its area; an event with a user_id: that user only), within the rule's window (outside: not sent), not throttled; resolved: only with the
     rule's «resolved» and when the user got the problem. Only enabled channels of a kind available now."""
     from ..models import NotifyChannel, NotifyRule
 
@@ -539,7 +540,10 @@ def deliveries(event: Event, resolved: bool = False, now: float | None = None, c
     out = []
     with _session(url) as s:
         by_user: dict[int, list[Rule]] = defaultdict(list)
-        for row in s.scalars(db.select(NotifyRule).where(NotifyRule.enabled.is_(True))):
+        rules_q = db.select(NotifyRule).where(NotifyRule.enabled.is_(True))
+        if event.user_id is not None:  # one user's own event: only that user may get it
+            rules_q = rules_q.where(NotifyRule.user_id == event.user_id)
+        for row in s.scalars(rules_q):
             by_user[row.user_id].append(_rule(row))
         for user_id, rules in sorted(by_user.items()):
             rule = match(event, rules)

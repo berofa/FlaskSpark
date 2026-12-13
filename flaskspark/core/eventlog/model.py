@@ -39,7 +39,9 @@ class Action:
 class Event:
     """An event. title and summary may be English source texts with %(name)s of `params` (translated when shown).
     details: (label, value) pairs, shown as a table; links: (label, url) pairs; data: what the source wants to keep
-    (not shown); area: the application's area whose users may see it (None: the admins only)."""
+    (not shown); area: the application's area whose users may see it (None: the admins only); user_id: the one user
+    it belongs to (e.g. their own price alarm): only that user gets and sees it (and the admins on the page), still
+    within the area."""
 
     source: str
     type: str
@@ -54,6 +56,7 @@ class Event:
     actions: list = field(default_factory=list)
     data: dict = field(default_factory=dict)
     area: str | None = None
+    user_id: int | None = None
     ts: float = field(default_factory=time.time)
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
     # filled by the store

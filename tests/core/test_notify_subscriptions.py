@@ -240,6 +240,10 @@ def test_only_users_who_may_see_an_event_get_it(sso, tables, monkeypatch):
     assert to(problem(area=None)) == [users["admin"]]  # without an area: admins only
     assert subscriptions.visible(problem(area="demo"), frozenset({"demo"}))
     assert not subscriptions.visible(problem(area=None), frozenset({"demo"}))
+    # an event of one user: only that user, never the others (admins included), and still within the area
+    assert to(problem(area="demo", user_id=users["user"])) == [users["user"]]
+    assert to(problem(area="other", user_id=users["user"])) == []
+    assert to(problem(area="demo", user_id=users["guest"])) == []
 
 
 # --- deliveries ---------------------------------------------------------------------------------------------------
@@ -250,6 +254,14 @@ def test_no_rule_no_notification_and_log_never(fake):
     subscribe(2, severity=eventlog.INFO)
     assert subscriptions.deliveries(problem()) == []  # a rule for another severity
     assert subscriptions.deliveries(problem(severity=eventlog.LOG)) == []
+
+
+def test_an_event_of_one_user_goes_to_that_user_only(fake):
+    subscribe(1)
+    subscribe(2)
+    assert sorted(u for u, _c, _r in subscriptions.deliveries(problem())) == [1, 2]
+    assert [u for u, _c, _r in subscriptions.deliveries(problem(user_id=2))] == [2]
+    assert subscriptions.deliveries(problem(user_id=3)) == []  # a user without rules gets nothing
 
 
 def test_an_exception_without_channels_silences(fake):

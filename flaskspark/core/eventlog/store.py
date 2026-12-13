@@ -87,9 +87,10 @@ def severities(url: str | None = None) -> dict[tuple[str, str], str]:
 
 
 def report(event: Event, resolved: bool = False, cfg=None, url: str | None = None) -> Reported:
-    """Store an event. With a key and an active (open or acknowledged) event of the same source and key, that one is
-    updated instead (count, last_ts, texts, details; the severity only rises). resolved: the problem is over already
-    (stored as resolved, e.g. a check that failed and recovered between two runs)."""
+    """Store an event. With a key and an active (open or acknowledged) event of the same source, key and user
+    (user_id, None: none), that one is updated instead (count, last_ts, texts, details; the severity only rises; the
+    user stays). resolved: the problem is over already (stored as resolved, e.g. a check that failed and recovered
+    between two runs)."""
     event.check()
     EventRow = _model()
     now = event.ts
@@ -98,6 +99,7 @@ def report(event: Event, resolved: bool = False, cfg=None, url: str | None = Non
         row = None
         if event.key:
             row = s.scalars(db.select(EventRow).where(EventRow.source == event.source, EventRow.key == event.key,
+                                                      _of_user(EventRow, event.user_id),
                                                       EventRow.status.in_(ACTIVE))
                             .order_by(db.desc(EventRow.ts)).limit(1)).first()
         if row is not None:
@@ -121,7 +123,7 @@ def report(event: Event, resolved: bool = False, cfg=None, url: str | None = Non
                            status=status, title=event.title, summary=event.summary, params=event.params,
                            details=event.details, links=event.links,
                            actions=[a.__dict__ for a in event.actions], data=event.data, area=event.area,
-                           parent_id=event.parent_id, resolved_ts=now if status == RESOLVED else None)
+                           user_id=event.user_id, parent_id=event.parent_id, resolved_ts=now if status == RESOLVED else None)
             s.add(row)
             s.flush()
             stored, created, escalated = to_event(row), True, False
@@ -131,13 +133,13 @@ def report(event: Event, resolved: bool = False, cfg=None, url: str | None = Non
 
 
 def resolve(source: str, key: str, summary: str | None = None, params: dict | None = None, ts: float | None = None,
-            url: str | None = None) -> Event | None:
-    """The active event of this source and key is over: resolved (with a closing summary, optional). None when there
-    is none."""
+            user_id: int | None = None, url: str | None = None) -> Event | None:
+    """The active event of this source, key and user (user_id as in report(), None: none) is over: resolved (with a
+    closing summary, optional). None when there is none."""
     EventRow = _model()
     with _session(url) as s:
         row = s.scalars(db.select(EventRow).where(EventRow.source == source, EventRow.key == key,
-                                                  EventRow.status.in_(ACTIVE))
+                                                  _of_user(EventRow, user_id), EventRow.status.in_(ACTIVE))
                         .order_by(db.desc(EventRow.ts)).limit(1)).first()
         if row is None:
             return None
@@ -172,6 +174,16 @@ def get(event_id: str, url: str | None = None) -> Event | None:
         return to_event(row) if row else None
 
 
+def _of_user(EventRow, user_id: int | None):
+    """The condition «belongs to this user» (None: to no single user)."""
+    return EventRow.user_id.is_(None) if user_id is None else EventRow.user_id == user_id
+
+
+def _for_user(EventRow, user_id: int):
+    """The condition «this user may see it as far as its user goes»: no single user's, or this user's."""
+    return db.or_(EventRow.user_id.is_(None), EventRow.user_id == user_id)
+
+
 def _in_areas(EventRow, areas: list[str | None]):
     """The condition «in one of these areas» (None in the list: without an area)."""
     named = [a for a in areas if a is not None]
@@ -184,12 +196,19 @@ def _in_areas(EventRow, areas: list[str | None]):
 def query(*, source: str | None = None, type_: str | None = None, subject: str | None = None,
           severities: tuple[str, ...] | None = None, status: tuple[str, ...] | None = None,
           areas: list[str | None] | None = None, since: float | None = None, until: float | None = None,
-          parent_id: str | None = None, top_level: bool = False, limit: int = 100, offset: int = 0,
-          url: str | None = None) -> list[Event]:
+          parent_id: str | None = None, top_level: bool = False, user_id: int | None = None,
+          for_user: int | None = None, limit: int = 100, offset: int = 0, url: str | None = None) -> list[Event]:
     """Events, newest first. subject: its subject contains this (any case); areas: only these (None in it: the events
-    without an area); top_level: no events that belong to an incident; offset: skip that many (pages)."""
+    without an area); top_level: no events that belong to an incident; user_id: only the events of this one user;
+    for_user: what this user may see as far as the user of an event goes (the events of no single user and their own,
+    never another user's; together with areas for a page; admins on a page: leave it out); offset: skip that many
+    (pages)."""
     EventRow = _model()
     q = db.select(EventRow)
+    if user_id is not None:
+        q = q.where(EventRow.user_id == user_id)
+    if for_user is not None:
+        q = q.where(_for_user(EventRow, for_user))
     if source:
         q = q.where(EventRow.source == source)
     if type_:
@@ -214,12 +233,16 @@ def query(*, source: str | None = None, type_: str | None = None, subject: str |
         return [to_event(r) for r in s.scalars(q.order_by(db.desc(EventRow.ts)).offset(offset).limit(limit))]
 
 
-def kinds(areas: list[str | None] | None = None, url: str | None = None) -> list[tuple[str, str]]:
-    """The (source, type) pairs in the log (of these areas, as in query()), sorted: for filters and severities."""
+def kinds(areas: list[str | None] | None = None, for_user: int | None = None,
+          url: str | None = None) -> list[tuple[str, str]]:
+    """The (source, type) pairs in the log (of these areas and for this user, as in query()), sorted: for filters and
+    severities."""
     EventRow = _model()
     q = db.select(EventRow.source, EventRow.type).distinct()
     if areas is not None:
         q = q.where(_in_areas(EventRow, areas))
+    if for_user is not None:
+        q = q.where(_for_user(EventRow, for_user))
     with _session(url) as s:
         return sorted((r[0], r[1]) for r in s.execute(q))
 

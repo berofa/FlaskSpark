@@ -13,7 +13,8 @@ form, stored with severity and status, shown and sent the same way everywhere.
 
 - **Event** (model.Event): source, type, subject, severity, key, title, summary (English source texts with %(name)s
   of params), details (label, value), links (label, url), actions (Action: name, label, auto), data (kept, not
-  shown), area (the application's area whose users may see it).
+  shown), area (the application's area whose users may see it), user_id (the one user it belongs to: only they get
+  it and see it, admins see it on the page).
 - **Severities**: CRITICAL, WARNING, INFO, LOG (LOG is only kept, never sent). The source suggests one; an admin can
   set another per source and type (set_severity), applied to events reported later; the source's stays in
   `suggested`.

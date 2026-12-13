@@ -330,12 +330,13 @@ class Notifier:
         return done
 
     def resolve(self, source: str, key: str, summary: str | None = None, params: dict | None = None,
-                url: str | None = None):
-        """The problem of this source and key is over: resolved in the event log and told to the subscribers who got
-        the problem and asked for «resolved» (not for LOG events). Returns the event or None."""
+                user_id: int | None = None, url: str | None = None):
+        """The problem of this source and key (and user: user_id, as in eventlog.resolve) is over: resolved in the
+        event log and told to the subscribers who got the problem and asked for «resolved» (not for LOG events).
+        Returns the event or None."""
         from . import eventlog
 
-        event = eventlog.resolve(source, key, summary, params, url=url)
+        event = eventlog.resolve(source, key, summary, params, user_id=user_id, url=url)
         if event is not None and event.severity != eventlog.LOG:
             self.send_event(event, url=url)
         return event
@@ -365,8 +366,8 @@ class Notifier:
             channel = subscriptions.build(info, self.cfg)
             if channel is None:
                 continue
-            msg = render.render(event, channel.render_kind, locale=user_language(user_id, url), click=self.click,
-                                action_url=action_url)
+            msg = render.render(event, channel.render_kind, locale=user_language(user_id, url),
+                                click="" if event.links else self.click, action_url=action_url)
             entry = {"ts": event.last_ts or event.ts, "title": msg.title, "message": msg.text,
                      "priority": msg.priority, "tags": msg.tags, "click": msg.click, "category": event.type,
                      "severity": event.severity, "event_id": event.id, "user_id": user_id}

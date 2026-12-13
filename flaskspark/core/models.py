@@ -240,6 +240,7 @@ class EventRow(Model):
     actions: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     data: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     area: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)  # one user's own event
     parent_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     acknowledged_ts: Mapped[float | None] = mapped_column(Float, nullable=True)
     acknowledged_by: Mapped[int | None] = mapped_column(Integer, nullable=True)

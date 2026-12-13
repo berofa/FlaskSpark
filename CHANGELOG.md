@@ -23,6 +23,10 @@ All notable changes to this project are documented in this file.
   on the page «Profile › Notifications» (`/profile/notifications`) with «Send test». Tables `core_notify_channels`,
   `core_notify_rules`, `core_notify_sent` (core migration `b4d81f6c2e93`). The layout shows `toast` messages of a
   signed-in user (`flaskspark/notify-toast.js`).
+- Events of one user: `Event.user_id` (column `core_events.user_id`, core migration `c7e2a9f4d1b8`). Such an event
+  goes only to that user (`subscriptions.deliveries()`), a key is per user (`report()`, `resolve(..., user_id=)`,
+  `Notifier.resolve(..., user_id=)`), and `eventlog.query(user_id=..., for_user=...)` / `eventlog.kinds(areas,
+  for_user=...)` let a page show a user their own events and those of no single user.
 - The core names `smtp` in `APP_ACCOUNT_TYPES`: «Settings › Accounts» offers the application's SMTP account.
 - `db.column_names(session, table)`.
 
@@ -32,6 +36,7 @@ All notable changes to this project are documented in this file.
   `send()` keeps using the global channels. The notifications service also starts without a global channel and
   delivers jobs for `user:<id>`.
 - With sign-in the profile always exists (it links to «Notifications»).
+- A message of an event opens the event's first link when tapped; the Notifier's `click` is only the fallback.
 - The notification history (`notifications.history`) is kept in the event log instead of
   `STATE_DIR/notifications/history.jsonl`; `notify.history()` reads it from there. `notify.history_file()`,
   `notify.HISTORY` and `notify.HISTORY_MAX_BYTES` are gone; an existing `history.jsonl` is no longer read.
