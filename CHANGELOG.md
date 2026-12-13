@@ -50,8 +50,28 @@ All notable changes to this project are documented in this file.
   - `subscriptions.plan(event)` (send and collect); `eventlog.store.note_action()`.
 - The notifications service loads the modules and connects `flaskspark.core.events` (user `notify`), so the
   channel kinds and condition providers of modules are known there and a kind's `send` may make NATS requests.
+- Event gateway (README «Event gateway»): events from outside the application through one JetStream stream
+  `EVENTS` (subjects `events.<source>`, limits 7 days / 1 GiB, `Nats-Msg-Id` = the event's id).
+  - `flaskspark.core.eventclient` (standard library and `nats-py` only): `make()`, `validate()`, `send()` with a
+    local spool (`EVENT_SPOOL_DIR`) while NATS is away and an optional HTTP fallback to the gateway; the command line
+    `flaskspark-event` (`send`, `run` for a wrapped command with exit code, duration and output, `flush`, `spool`).
+  - `flaskspark-event-gateway` (`flaskspark.core.gateway`, aiohttp, no database, several instances): `POST
+    /events/<source>` with a token per source (`EVENT_GATEWAY_TOKEN_<SOURCE>`, bearer header, query or path; compared
+    in constant time), size limit, `GET /health`, adapters `generic`, `alertmanager` (webhook v4), `proxmox`
+    (webhook body template in the README) and `komodo`, a spool while NATS is away, systemd notifications.
+  - Emergency path of the gateway: critical events the application's consumer leaves unacked longer than
+    `EVENT_GATEWAY_FALLBACK_AFTER` (300 s) go to a fixed ntfy topic (after its `/v1/health`) or else a fixed mail
+    address of the gateway's own configuration, each once across gateways (bucket `events_fallback`, create only).
+  - Intake in the notifications service (`notifications.intake`, `flaskspark.core.eventlog.intake`): a durable
+    consumer that reports each event through the Notifier, acks after processing, never twice (bucket
+    `events_done`), the area per source (`notifications.intake.sources.<source>.area`) and a note
+    `data["fallback"]` when the emergency path sent the event already.
+- `i18n.set_directories()` and `i18n.core_locales()` for processes outside an application.
 
 ### Changed
+- `import flaskspark` no longer imports Flask and its extensions: `FlaskSpark`, `db`, `migrate` and `login_manager`
+  are loaded on first use (`from flaskspark import FlaskSpark` works as before), so small tools such as
+  `flaskspark-event` start fast.
 - A rule's subject matches the event's subject exactly (any case), no longer any subject that contains it
   (a rule for one coin no longer catches another whose name starts the same).
 - `Notifier.report()`, `resolve()` and `send_event()` no longer send events to the global channels (the

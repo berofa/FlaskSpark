@@ -61,6 +61,10 @@ dev = [
 [project.scripts]
 # The command line of an application on flaskspark.core (needs the extra "core"); an app may add an alias of its own.
 flaskspark = "flaskspark.core.cli:main"
+# Events into the application's event stream from scripts and other hosts (stdlib and nats-py; spool without NATS).
+flaskspark-event = "flaskspark.core.eventclient:main"
+# The event gateway: webhooks -> JetStream, with an emergency path (needs the extra "core"; no application needed).
+flaskspark-event-gateway = "flaskspark.core.gateway.server:main"
 
 [project.entry-points."babel.extractors"]
 # Browser scripts with template literals (pybabel: `[flaskspark_js: **/static/**.js]` in babel.cfg).
