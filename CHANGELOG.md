@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-13
+
 ### Added
 - Incidents (`flaskspark.core.eventlog.incidents`): the Notifier files events into incidents by a topology of the
   subjects (`eventlog.topology`: providers the application registers, a normalizer, stored in `core_event_topology`).
