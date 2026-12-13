@@ -320,12 +320,14 @@ def test_the_action_rules_go_into_the_bucket_when_changed(fake, monkeypatch):
 
     monkeypatch.setattr(actionrules, "_published", {})
     subscribe(source="securitycheck", actions={"security.shutdown": {"mode": "auto"}})
-    assert asyncio.run(actionrules.publish(NC())) == 1
-    assert puts[0][0] == "securitycheck" and puts[0][1]["rules"][0]["source"] == "securitycheck"
+    assert asyncio.run(actionrules.publish(NC())) == 2
+    written = dict(puts)
+    assert written["securitycheck"]["rules"][0]["source"] == "securitycheck"
+    assert len(written[actionrules.ALL_SOURCES]["rules"]) == 3  # the base rules, without actions too
     assert asyncio.run(actionrules.publish(NC())) == 0  # unchanged
     from flaskspark.core import db
     from flaskspark.core.models import NotifyRule
 
     with db.for_module(db.CORE).session() as s:
         s.execute(db.delete(NotifyRule))
-    assert asyncio.run(actionrules.publish(NC())) == 1 and puts[-1][1]["rules"] == []
+    assert asyncio.run(actionrules.publish(NC())) == 2 and all(p[1]["rules"] == [] for p in puts[-2:])

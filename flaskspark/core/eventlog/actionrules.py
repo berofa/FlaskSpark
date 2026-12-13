@@ -5,9 +5,10 @@ down, and reports what it did.
 
 - Key per source (the rules naming it), plus ALL_SOURCES for the rules that name no source (base rules). Value: JSON
   {"ts", "rules": [{"rule_id", "user_id", "severity", "source", "type", "subject", "actions": {name: {mode, days,
-  start, end}}}]}: every enabled rule with an action setting. The source decides as Rule.action_mode does: the most
-  specific matching rule (subscriptions.match), mode "auto" within the action's window (days 0 = Monday ... 6, start
-  and end "HH:MM" local time, over midnight possible; none: always).
+  start, end}}}]}: every enabled rule (also those without an action setting: the most specific rule decides, and
+  without a setting it means a button). The source decides as Rule.action_mode does: per user the most specific
+  matching rule (subscriptions.match), mode "auto" within the action's window (days 0 = Monday ... 6, start and end
+  "HH:MM" local time, over midnight possible; none: always).
 - The notifications service writes them every PUBLISH_EVERY seconds when they changed (publish()); the bucket is
   created when missing. Its NATS user needs `$KV.event_actions.>` and the JetStream API for the bucket.
 """
@@ -29,7 +30,7 @@ _published: dict[str, str] = {}
 
 
 def snapshot(url: str | None = None) -> dict[str, list[dict]]:
-    """key -> rules (see the module's docstring), every enabled rule that has an action setting."""
+    """key -> rules (see the module's docstring), every enabled rule."""
     from .. import db
     from ..models import NotifyRule
 
@@ -37,7 +38,7 @@ def snapshot(url: str | None = None) -> dict[str, list[dict]]:
     with db.for_module(db.CORE, url).session() as s:
         for row in s.scalars(db.select(NotifyRule).order_by(NotifyRule.id)):
             actions = {str(k): dict(v) for k, v in (row.actions or {}).items() if isinstance(v, dict)}
-            if not row.enabled or not actions:
+            if not row.enabled:
                 continue
             out.setdefault(row.source or ALL_SOURCES, []).append({
                 "rule_id": row.id, "user_id": row.user_id, "severity": row.severity or "", "source": row.source or "",

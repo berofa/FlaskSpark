@@ -15,7 +15,7 @@ All notable changes to this project are documented in this file.
 - Maintenance (`eventlog.maintenance`, `core_event_maintenance`): a subject and what depends on it, with an end (at
   most a day); its events are only kept, what is still open at the end is notified then. Command line
   `maintenance start|end|list`, NATS requests on `eventlog.maintenance` (the notifications service answers).
-- Rules for the sources (`eventlog.actionrules`): the notifications service writes the rules' action settings into the
+- Rules for the sources (`eventlog.actionrules`): the notifications service writes the enabled rules with their action settings into the
   NATS bucket `event_actions` (key per source, `_all` for rules without one), for sources that act on their own.
 - `flaskspark-event`: `send --action NAME=LABEL[:auto]` (actions of an event), `kv BUCKET KEY [--cache FILE]` (an
   entry of a key-value bucket, from a local copy while NATS can't be reached), `request SUBJECT JSON` and
