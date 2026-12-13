@@ -1,0 +1,295 @@
+"""The event log (flaskspark.core.eventlog): storing, keys and status, severities set by an admin, incidents,
+retention, rendering for the channels, signed action links and their page, events through the Notifier."""
+from __future__ import annotations
+
+import time
+
+import pytest
+
+from flaskspark.core import eventlog, notify
+from flaskspark.core.config import Config
+from flaskspark.core.eventlog import Action, Event, actions, render
+
+KEY = b"k" * 32
+
+
+@pytest.fixture()
+def log(app):
+    """An empty event log (the demo app's database)."""
+    from flaskspark.core import db
+    from flaskspark.core.models import EventActionUse, EventRow, EventSeverity
+
+    def clear():
+        with db.for_module(db.CORE).session() as s:
+            for model in (EventRow, EventSeverity, EventActionUse):
+                s.execute(db.delete(model))
+
+    clear()
+    eventlog.store._last_prune = time.time()  # no pruning in between unless a test asks for it
+    yield
+    clear()
+
+
+def problem(**kw) -> Event:
+    data = {"source": "monitor", "type": "host.down", "subject": "web", "key": "host.down:web",
+            "severity": eventlog.WARNING, "title": "Host not reachable", "summary": "No answer for 2 minutes."}
+    return Event(**{**data, **kw})
+
+
+# --- storing ------------------------------------------------------------------------------------------------------
+def test_an_event_without_a_key_has_nothing_to_resolve(log):
+    done = eventlog.report(Event(source="home", type="washer.done", title="Washing machine done"))
+    assert done.created and done.event.status == eventlog.NONE and done.event.severity == eventlog.INFO
+    assert eventlog.get(done.event.id).title == "Washing machine done"
+
+
+def test_the_same_key_updates_the_open_event_and_the_severity_only_rises(log):
+    first = eventlog.report(problem(ts=100.0))
+    again = eventlog.report(problem(ts=160.0, severity=eventlog.INFO, summary="Still no answer."))
+    assert not again.created and not again.escalated and again.event.id == first.event.id
+    assert again.event.count == 2 and again.event.last_ts == 160.0 and again.event.severity == eventlog.WARNING
+    assert again.event.summary == "Still no answer."
+    worse = eventlog.report(problem(ts=220.0, severity=eventlog.CRITICAL))
+    assert worse.escalated and worse.event.severity == eventlog.CRITICAL and worse.event.count == 3
+    assert len(eventlog.query(source="monitor")) == 1
+
+
+def test_resolved_and_reported_again_is_a_new_event(log):
+    first = eventlog.report(problem())
+    resolved = eventlog.resolve("monitor", "host.down:web", summary="Back after %(minutes)s minutes.",
+                                params={"minutes": 4})
+    assert resolved.status == eventlog.RESOLVED and resolved.resolved_ts and resolved.params == {"minutes": 4}
+    assert eventlog.resolve("monitor", "host.down:web") is None  # nothing active any more
+    second = eventlog.report(problem())
+    assert second.created and second.event.id != first.event.id
+
+
+def test_acknowledged_stays_active(log):
+    first = eventlog.report(problem())
+    ack = eventlog.acknowledge(first.event.id, user_id=7)
+    assert ack.status == eventlog.ACKNOWLEDGED and ack.acknowledged_by == 7
+    assert not eventlog.report(problem()).created
+    assert eventlog.acknowledge("missing") is None
+
+
+def test_reported_as_resolved_right_away(log):
+    done = eventlog.report(problem(), resolved=True)
+    assert done.event.status == eventlog.RESOLVED and done.event.resolved_ts
+
+
+def test_an_event_needs_source_type_title_and_a_known_severity(log):
+    with pytest.raises(eventlog.EventError):
+        eventlog.report(Event(source="", type="x", title="y"))
+    with pytest.raises(eventlog.EventError):
+        eventlog.report(Event(source="x", type="y", title="z", severity="urgent"))
+
+
+def test_details_links_and_actions_are_kept(log):
+    done = eventlog.report(problem(details=[("Load", 3.5), ("Since", None)], links=[("Dashboard", "https://d/x")],
+                                   actions=[Action("host.shutdown", "Shut down", auto=True)], data={"vmid": 410}))
+    event = eventlog.get(done.event.id)
+    assert event.details == [["Load", "3.5"], ["Since", ""]] and event.links == [["Dashboard", "https://d/x"]]
+    assert event.actions == [Action("host.shutdown", "Shut down", True)] and event.data == {"vmid": 410}
+
+
+# --- severities set by an admin -----------------------------------------------------------------------------------
+def test_an_admin_sets_the_severity_of_a_type(log):
+    eventlog.set_severity("deploy", "VersionMismatch", eventlog.INFO, user_id=1)
+    done = eventlog.report(Event(source="deploy", type="VersionMismatch", title="Version mismatch",
+                                 severity=eventlog.WARNING))
+    assert done.event.severity == eventlog.INFO and done.event.suggested == eventlog.WARNING
+    assert eventlog.severities() == {("deploy", "VersionMismatch"): eventlog.INFO}
+    eventlog.set_severity("deploy", "VersionMismatch", None)
+    assert eventlog.severities() == {}
+    with pytest.raises(eventlog.EventError):
+        eventlog.set_severity("deploy", "x", "loud")
+
+
+# --- query, areas, incidents --------------------------------------------------------------------------------------
+def test_query_filters(log):
+    eventlog.report(problem(area="servers", ts=100.0))
+    eventlog.report(Event(source="trading", type="price", title="BTC", area="trading", ts=200.0))
+    eventlog.report(Event(source="core", type="x", title="Admins only", ts=300.0))
+    assert [e.title for e in eventlog.query()] == ["Admins only", "BTC", "Host not reachable"]
+    assert [e.title for e in eventlog.query(areas=["servers"])] == ["Host not reachable"]
+    assert {e.title for e in eventlog.query(areas=["trading", None])} == {"BTC", "Admins only"}
+    assert eventlog.query(areas=[]) == []
+    assert [e.title for e in eventlog.query(since=150.0, until=250.0)] == ["BTC"]
+    assert [e.title for e in eventlog.query(status=(eventlog.OPEN,))] == ["Host not reachable"]
+    assert [e.title for e in eventlog.query(severities=(eventlog.WARNING,))] == ["Host not reachable"]
+
+
+def test_incidents_hold_their_events(log):
+    node = eventlog.report(problem(subject="node-1", key="host.down:node-1", severity=eventlog.CRITICAL)).event
+    guests = [eventlog.report(problem(subject=g, key=f"host.down:{g}", ts=time.time() + i)).event
+              for i, g in enumerate(["web", "db"])]
+    assert all(eventlog.attach(g.id, node.id) for g in guests)
+    assert [e.subject for e in eventlog.children(node.id)] == ["web", "db"]
+    assert [e.subject for e in eventlog.query(top_level=True)] == ["node-1"]
+    assert not eventlog.attach("missing", node.id) and not eventlog.attach(guests[0].id, "missing")
+    with pytest.raises(eventlog.EventError):
+        eventlog.attach(node.id, node.id)
+    assert eventlog.attach(guests[0].id, None) and len(eventlog.children(node.id)) == 1
+
+
+# --- retention ----------------------------------------------------------------------------------------------------
+def test_old_resolved_and_keyless_events_go_active_problems_stay(log):
+    day = 86400
+    now = 1_000 * day
+    eventlog.report(Event(source="s", type="t", title="old log", severity=eventlog.LOG, ts=now - 31 * day))
+    eventlog.report(Event(source="s", type="t", title="new log", severity=eventlog.LOG, ts=now - 29 * day))
+    eventlog.report(problem(title="old open", ts=now - 999 * day))
+    eventlog.report(problem(title="old resolved", key="k2", ts=now - 400 * day), resolved=True)
+    cfg = Config({"eventlog": {"retention_days": {"warning": 300, "info": "many"}}})
+    assert eventlog.retention(cfg)["warning"] == 300 and eventlog.retention(cfg)["info"] == 90
+    assert eventlog.prune(cfg, now=now) == 2
+    assert {e.title for e in eventlog.query()} == {"new log", "old open"}
+
+
+# --- rendering ----------------------------------------------------------------------------------------------------
+def test_one_look_for_every_channel(log):
+    event = eventlog.report(problem(details=[("Load", "3.5")], links=[("Status", "https://s/web")])).event
+    msg = render.render(event, "ntfy", locale="en")
+    assert msg.title == "[monitor] web: Host not reachable" and msg.priority == 4 and msg.tags == ["warning"]
+    assert msg.text == "No answer for 2 minutes.\n\nLoad: 3.5" and msg.click == "https://s/web"
+    render.source_label("monitor", "Monitoring")
+    try:
+        assert render.render(event, "mail", locale="en").title == "[Monitoring] web: Host not reachable"
+    finally:
+        render._source_labels.clear()
+    again = eventlog.report(problem(severity=eventlog.CRITICAL)).event
+    msg = render.render(again, "text", locale="en", now=again.ts)
+    assert msg.priority == 5 and msg.tags == ["rotating_light"] and "2 times since" in msg.text
+    gone = eventlog.resolve("monitor", "host.down:web")
+    msg = render.render(gone, "ntfy", locale="en")
+    assert msg.title == "Resolved: [monitor] web: Host not reachable" and msg.tags == ["white_check_mark"]
+
+
+def test_texts_are_translated(log):
+    event = Event(source="backup", type="failed", title="Resolved: %(title)s", params={"title": "Backup"})
+    assert render.render(event, "text", locale="de").title == "[backup] Behoben: Backup"
+
+
+def test_long_texts_are_cut_within_the_limit():
+    event = Event(source="s", type="t", title="Many changes",
+                  details=[(f"/tmp/some/long/path/number/{n}", "new executable") for n in range(200)])
+    event.check()
+    msg = render.render(event, "ntfy", locale="en")
+    assert len(msg.text.encode()) <= 4096 and msg.text.endswith("…")
+    assert render.render(event, "mail", locale="en").text.count("\n") == 199  # no limit
+
+
+def test_buttons_are_signed_links_within_the_channels_limit(log, monkeypatch):
+    monkeypatch.setenv("APP_SECRET_KEY", "test-key")
+    event = eventlog.report(problem(actions=[Action(f"a{n}", f"Action {n}") for n in range(4)])).event
+    msg = render.render(event, "ntfy", locale="en", action_url=lambda t: f"https://app/eventlog/action/{t}")
+    assert [b["label"] for b in msg.buttons] == ["Action 0", "Action 1", "Action 2"]
+    assert "More actions in the application: Action 3" in msg.text
+    req = actions.verify(msg.buttons[0]["url"].rsplit("/", 1)[1])
+    assert (req.event_id, req.action) == (event.id, "a0")
+    text = render.render(event, "text", locale="en", action_url=lambda t: f"https://app/x/{t}").text
+    assert "Action 0: https://app/x/" in text  # no buttons in chat messages: the links in the text
+    assert render.render(event, "ntfy", locale="en").buttons == []  # without action_url
+
+
+# --- actions ------------------------------------------------------------------------------------------------------
+def test_a_signed_link_runs_its_action_once(log):
+    ran = []
+    actions.register("host.shutdown", lambda event, user: ran.append((event.subject, user)) or "Shut down.")
+    event = eventlog.report(problem()).event
+    token = actions.sign(event.id, "host.shutdown", key=KEY)
+    assert actions.use(token, user_id=3, key=KEY) == "Shut down." and ran == [("web", 3)]
+    with pytest.raises(actions.ActionError, match="already used"):
+        actions.use(token, key=KEY)
+    assert ran == [("web", 3)]
+
+
+def test_forged_expired_and_unknown_links_do_nothing(log):
+    event = eventlog.report(problem()).event
+    token = actions.sign(event.id, "host.shutdown", key=KEY)
+    with pytest.raises(actions.ActionError, match="signature"):
+        actions.verify(token, key=b"other" * 8)
+    payload, sig = token.split(".")
+    with pytest.raises(actions.ActionError):
+        actions.verify(payload[:-2] + "xx." + sig, key=KEY)
+    with pytest.raises(actions.ActionError, match="expired"):
+        actions.verify(actions.sign(event.id, "x", valid_for=10, now=100.0, key=KEY), now=111.0, key=KEY)
+    with pytest.raises(actions.ActionError, match="no handler"):
+        actions.use(actions.sign(event.id, "nobody.handles.this", key=KEY), key=KEY)
+    actions.register("noop", lambda event, user: "ok")
+    with pytest.raises(actions.ActionError, match="gone"):
+        actions.use(actions.sign("missing", "noop", key=KEY), key=KEY)
+    with pytest.raises(actions.ActionError):
+        actions.verify("nonsense")
+
+
+def test_the_page_of_a_link_asks_first_and_runs_on_post(log, client, monkeypatch):
+    monkeypatch.setenv("APP_SECRET_KEY", "test-key")
+    ran = []
+    actions.register("demo.restart", lambda event, user: ran.append(event.id) or "Restarted.")
+    event = eventlog.report(problem(actions=[Action("demo.restart", "Restart")])).event
+    token = actions.sign(event.id, "demo.restart")
+    page = client.get(f"/eventlog/action/{token}")
+    assert page.status_code == 200 and b"<form method=\"post\">" in page.data and b"Restart" in page.data
+    assert ran == []  # opening the link runs nothing
+    done = client.post(f"/eventlog/action/{token}", headers={"Accept": "application/json"})
+    assert done.status_code == 200 and done.get_json() == {"ok": True, "message": "Restarted."}
+    again = client.post(f"/eventlog/action/{token}", headers={"Accept": "application/json"})
+    assert again.status_code == 410 and again.get_json()["ok"] is False
+    assert client.get("/eventlog/action/forged.token").status_code == 410
+    assert ran == [event.id]
+
+
+# --- through the Notifier -----------------------------------------------------------------------------------------
+class Channel(notify.NotificationChannel):
+    kind, render_kind = "fake", "ntfy"
+
+    def __init__(self):
+        self.entries = []
+
+    def deliver(self, entry, title=None):
+        self.entries.append(entry)
+
+
+def test_the_notifier_tells_new_and_more_severe_events_and_their_end(log, tmp_path):
+    channel = Channel()
+    notifier = notify.Notifier(Config({"eventlog": {"base_url": ""}}), channels_=[channel], outbox_dir=tmp_path)
+    notifier.report(problem())
+    notifier.report(problem())  # the same problem again: stored, not told again
+    notifier.report(problem(severity=eventlog.CRITICAL))  # more severe: told
+    notifier.report(Event(source="job", type="job.run", title="Backup done", severity=eventlog.LOG))  # only kept
+    notifier.resolve("monitor", "host.down:web")
+    assert [(e["title"], e["priority"]) for e in channel.entries] == [
+        ("[monitor] web: Host not reachable", 4), ("[monitor] web: Host not reachable", 5),
+        ("Resolved: [monitor] web: Host not reachable", 3)]
+    assert len(eventlog.query()) == 2
+
+
+def test_the_notifier_adds_buttons_with_a_base_url(log, tmp_path, monkeypatch):
+    monkeypatch.setenv("APP_SECRET_KEY", "test-key")
+    channel = Channel()
+    notifier = notify.Notifier(Config({"eventlog": {"base_url": "https://app.example/"}}), channels_=[channel],
+                               outbox_dir=tmp_path, enabled=lambda t: t != "muted.type")
+    notifier.report(problem(actions=[Action("host.shutdown", "Shut down")]))
+    (entry,) = channel.entries
+    assert entry["buttons"][0]["url"].startswith("https://app.example/eventlog/action/")
+    headers = notify.NtfyChannel("https://n", "t").headers(entry)
+    assert headers["Actions"].decode().startswith('http, "Shut down", https://app.example/eventlog/action/')
+    notifier.report(Event(source="s", type="muted.type", title="Muted"))
+    assert len(channel.entries) == 1 and len(eventlog.query()) == 2
+
+
+def test_the_notification_history_is_opt_in(log, tmp_path):
+    channel = Channel()
+    notify.Notifier(Config({}), channels_=[channel], outbox_dir=tmp_path).send("Off", "x")
+    assert notify.history() == []
+    on = notify.Notifier(Config({"notifications": {"history": True}}), channels_=[channel], outbox_dir=tmp_path,
+                         enabled=lambda c: c != "noisy")
+    on.send("First", "one", priority=notify.HIGH)
+    on.send("Muted", "two", category="noisy")
+    found = notify.history()
+    assert [(e["title"], e.get("muted", False)) for e in found] == [("Muted", True), ("First", False)]
+    assert found[1]["priority"] == notify.HIGH and found[1]["message"] == "one"
+    assert notify.history(limit=1)[0]["title"] == "Muted"
+    (event,) = eventlog.query(severities=(eventlog.WARNING,))
+    assert event.type == notify.HISTORY_TYPE and event.status == eventlog.NONE

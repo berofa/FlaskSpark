@@ -18,11 +18,15 @@
 - Texts: title and message may be English source texts (N_(), with %(name)s for `params`): send() translates them into
   the application's language (flaskspark.core.i18n: config.yaml notifications.language, else the first of
   app.locales); a text that is no source text stays as it is.
-- History (opt-in, config.yaml `notifications.history: true`): every message sent goes into
-  STATE_DIR/notifications/history.jsonl (muted ones too, marked); history() reads the latest. The file is cut to its
-  newer half beyond HISTORY_MAX_BYTES.
+- History (opt-in, config.yaml `notifications.history: true`): every message sent goes into the event log
+  (flaskspark.core.eventlog, type "notification", muted ones too, marked); history() reads the latest.
+- Events (flaskspark.core.eventlog): report(event) stores an event and sends it, rendered for each channel
+  (eventlog.render: one look everywhere, buttons as signed links when config.yaml `eventlog.base_url` is set), when it
+  is new or became more severe; resolve(source, key) sends the resolved message. LOG events are only stored. Who gets
+  what, when and over which channel (subscriptions) comes later; today every channel gets every event.
 
-A message: {ts, title, message, priority (1 min ... 5 urgent, ntfy's scale), tags, click, category}.
+A message: {ts, title, message, priority (1 min ... 5 urgent, ntfy's scale), tags, click, category, buttons
+[{label, url}] (optional)}.
 """
 
 from __future__ import annotations
@@ -44,8 +48,7 @@ KIND = "notify"  # the job kind in the work queue
 OUTBOX = "outbox.jsonl"
 OUTBOX_MAX_AGE = 24 * 3600.0  # a message older than this is dropped (in the outbox and in the queue)
 LATE_AFTER = 120  # seconds: a message delivered later than this says so in its title
-HISTORY = "history.jsonl"
-HISTORY_MAX_BYTES = 2 * 1024 * 1024  # beyond this, the history keeps its newer half
+HISTORY_TYPE = "notification"  # the event type of a sent message in the event log
 MIN, LOW, DEFAULT, HIGH, URGENT = 1, 2, 3, 4, 5
 
 
@@ -58,6 +61,7 @@ class NotificationChannel(ABC):
     Undeliverable when it never will."""
 
     kind: str = ""
+    render_kind: str = "text"  # how events are rendered for it (flaskspark.core.eventlog.render.LIMITS)
 
     @abstractmethod
     def deliver(self, entry: dict, title: str | None = None) -> None:
@@ -68,6 +72,7 @@ class NtfyChannel(NotificationChannel):
     """An ntfy server and topic (with an access token, optional)."""
 
     kind = "ntfy"
+    render_kind = "ntfy"
 
     def __init__(self, url: str, topic: str, token: str = "", timeout: float = 15.0, post=None):
         if not url or not topic:
@@ -91,6 +96,11 @@ class NtfyChannel(NotificationChannel):
             headers["Tags"] = ",".join(entry["tags"])
         if entry.get("click"):
             headers["Click"] = entry["click"]
+        if entry.get("buttons"):
+            # «http» buttons: ntfy calls the (signed) link itself; quoted labels may hold commas
+            headers["Actions"] = "; ".join(
+                'http, "{}", {}, method=POST, clear=true'.format(b["label"].replace('"', "'"), b["url"])
+                for b in entry["buttons"]).encode("utf-8")
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
         return headers
@@ -161,50 +171,44 @@ def late_title(entry: dict, now: float | None = None) -> str:
     return entry["title"]
 
 
-# --- the history (opt-in) ---------------------------------------------------------------------------------------------
+# --- the history (opt-in): in the event log --------------------------------------------------------------------------
 def history_enabled(cfg) -> bool:
     return bool(cfg is not None and (cfg.section("notifications") or {}).get("history", False))
 
 
-def history_file() -> Path:
-    from . import paths
+def severity_of(priority: int) -> str:
+    """The event log's severity of a message's priority."""
+    from . import eventlog
 
-    return paths.state_dir("notifications") / HISTORY
+    return (eventlog.CRITICAL if priority >= URGENT else eventlog.WARNING if priority == HIGH
+            else eventlog.INFO if priority == DEFAULT else eventlog.LOG)
 
 
-def record(entry: dict, path: Path | None = None) -> None:
-    """Append a message to the history (never raises)."""
-    path = path or history_file()
+def record(entry: dict, muted: bool = False, source: str = "notifications", url: str | None = None) -> None:
+    """A sent message into the event log (never raises)."""
+    from . import eventlog
+
     try:
-        with path.open("a+") as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
-            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-            f.flush()
-            if f.tell() > HISTORY_MAX_BYTES:
-                f.seek(0)
-                lines = f.readlines()
-                f.seek(0)
-                f.truncate()
-                f.writelines(lines[len(lines) // 2:])
-    except OSError as exc:
+        eventlog.report(eventlog.Event(
+            source=source, type=HISTORY_TYPE, subject=entry.get("category") or "", title=entry["title"],
+            summary=entry["message"], severity=severity_of(entry.get("priority") or DEFAULT), ts=entry["ts"],
+            data={"priority": entry.get("priority"), "tags": entry.get("tags") or [], "click": entry.get("click"),
+                  "category": entry.get("category"), "muted": muted}), url=url)
+    except Exception as exc:  # noqa: BLE001 - the history must never stop a message
         log.warning("notification history not written: %s", exc)
 
 
-def history(limit: int = 100, path: Path | None = None) -> list[dict]:
-    """The latest messages of the history, newest first ([] without one)."""
-    path = path or history_file()
-    try:
-        lines = path.read_text().splitlines()
-    except OSError:
-        return []
+def history(limit: int = 100, url: str | None = None) -> list[dict]:
+    """The latest messages of the history, newest first ({ts, title, message, priority, tags, click, category, muted})."""
+    from . import eventlog
+
     out = []
-    for line in reversed(lines):
-        try:
-            out.append(json.loads(line))
-        except ValueError:
-            continue
-        if len(out) >= limit:
-            break
+    for event in eventlog.query(type_=HISTORY_TYPE, limit=limit, url=url):
+        entry = {"ts": event.ts, "title": event.title, "message": event.summary,
+                 **{k: event.data.get(k) for k in ("priority", "tags", "click", "category")}}
+        if event.data.get("muted"):
+            entry["muted"] = True
+        out.append(entry)
     return out
 
 
@@ -252,24 +256,72 @@ class Notifier:
         self.sent.append(entry)
         muted = self.enabled is not None and category and not self.enabled(category)
         if self.history:
-            record({**entry, "muted": True} if muted else entry)
+            record(entry, muted=bool(muted))
         if muted:
             log.info("muted (%s): %s", category, title)
             return True
+        return self._dispatch(lambda channel: entry, key, title)
+
+    def _dispatch(self, entry_for: Callable[[NotificationChannel], dict], key: str | None, title: str) -> bool:
+        """Every channel its entry: queued, sent, or kept in the outbox."""
         if not self.channels:
             log.info("no notification channel: %s", title)
             return False
         ok = True
         for channel in self.channels:
+            entry = entry_for(channel)
             if self.queue and self._submit(channel, entry, key):
-                log.info("queued (%s): %s", channel.kind, title)
+                log.info("queued (%s): %s", channel.kind, entry["title"])
                 continue
             # Older messages first, so the order stays; while they can't go out, this one waits too.
             if self.flush() and self._deliver(channel, entry):
-                log.info("sent (%s): %s", channel.kind, title)
+                log.info("sent (%s): %s", channel.kind, entry["title"])
             else:
                 ok = self._keep(channel, entry) and ok
         return ok
+
+    # --- events (flaskspark.core.eventlog) -------------------------------------------------------------------------
+    def report(self, event, resolved: bool = False, url: str | None = None):
+        """Store an event in the event log and send it over every channel when it is new or became more severe
+        (not LOG events, not muted types: `enabled(event.type)`). Returns eventlog.Reported."""
+        from . import eventlog
+
+        done = eventlog.report(event, resolved=resolved, cfg=self.cfg, url=url)
+        if (done.created or done.escalated) and done.event.severity != eventlog.LOG:
+            self.send_event(done.event)
+        return done
+
+    def resolve(self, source: str, key: str, summary: str | None = None, params: dict | None = None,
+                url: str | None = None):
+        """The problem of this source and key is over: resolved in the event log and told over every channel (if it
+        was told when it began: not for LOG events). Returns the event or None."""
+        from . import eventlog
+
+        event = eventlog.resolve(source, key, summary, params, url=url)
+        if event is not None and event.severity != eventlog.LOG:
+            self.send_event(event)
+        return event
+
+    def send_event(self, event) -> bool:
+        """Send an event (as it is, not stored), rendered for each channel."""
+        from .eventlog import render
+
+        if self.enabled is not None and not self.enabled(event.type):
+            log.info("muted (%s): %s", event.type, event.title)
+            return True
+        base = ((self.cfg.section("eventlog") or {}).get("base_url") or "").rstrip("/") if self.cfg else ""
+        action_url = (lambda token: f"{base}/eventlog/action/{token}") if base else None
+
+        def entry_for(channel):
+            msg = render.render(event, channel.render_kind, click=self.click, action_url=action_url)
+            entry = {"ts": event.last_ts or event.ts, "title": msg.title, "message": msg.text,
+                     "priority": msg.priority, "tags": msg.tags, "click": msg.click, "category": event.type}
+            if msg.buttons:
+                entry["buttons"] = msg.buttons
+            return entry
+
+        key = f"event:{event.id}:{event.status}:{event.count}"
+        return self._dispatch(entry_for, key, event.title)
 
     def _submit(self, channel: NotificationChannel, entry: dict, key: str | None) -> bool:
         from . import jobs

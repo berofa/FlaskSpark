@@ -22,7 +22,7 @@ class Core(Module):
     MODELS = ("flaskspark.core.models",)
     TABLES = ("core_settings", "core_role_area", "core_user_settings", "core_user_role", "core_module_chains",
               "core_accounts", "core_account_types", "core_shares", "core_share_members", "core_share_notices",
-              "core_attachments")
+              "core_attachments", "core_events", "core_event_severities", "core_event_action_uses")
     # An account as an item to share (flaskspark.core.accounts.sharing).
     SHAREABLES = ("flaskspark.core.accounts.sharing:AccountShareable",)
     # Services switched on in config.yaml (<section>: {enabled: true}); off by default.

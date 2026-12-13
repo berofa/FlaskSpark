@@ -14,7 +14,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
 #, python-format
 msgid "%(age)s ago"
@@ -22,6 +22,10 @@ msgstr ""
 
 #, python-format
 msgid "%(area)s for %(role)s"
+msgstr ""
+
+#, python-format
+msgid "%(count)s times since %(time)s"
 msgstr ""
 
 #, python-format
@@ -191,6 +195,9 @@ msgid "Accounts"
 msgstr ""
 
 msgid "Accounts need a sign-in."
+msgstr ""
+
+msgid "Action not possible"
 msgstr ""
 
 msgid "Add a column"
@@ -399,6 +406,9 @@ msgid "Details"
 msgstr ""
 
 msgid "Dismiss"
+msgstr ""
+
+msgid "Done"
 msgstr ""
 
 msgid "Download"
@@ -616,6 +626,10 @@ msgid "Modules"
 msgstr ""
 
 msgid "More"
+msgstr ""
+
+#, python-format
+msgid "More actions in the application: %(actions)s"
 msgstr ""
 
 msgid "NATS"
@@ -837,6 +851,9 @@ msgid "Router"
 msgstr ""
 
 msgid "Routes"
+msgstr ""
+
+msgid "Run this action now?"
 msgstr ""
 
 msgid "SSL/TLS"
@@ -1109,6 +1126,10 @@ msgid ""
 msgstr ""
 
 msgid "This deletes:"
+msgstr ""
+
+#, python-format
+msgid "This link does not work (any more): %(reason)s"
 msgstr ""
 
 msgid "This provider is only for personal accounts."

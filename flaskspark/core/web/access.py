@@ -66,7 +66,8 @@ def start_of(area_key: str, manifests) -> str | None:
 class Access(ABC):
     #: endpoints of the web app itself reachable without a session (static files, the sign-in flow)
     PUBLIC = frozenset({"static", "webcomponents.static", "theme.static", "theme.manifest", "flaskspark_i18n",
-                        "flaskspark_core_i18n", "flaskspark_core_i18n_catalog", "set_language"})
+                        "flaskspark_core_i18n", "flaskspark_core_i18n_catalog", "set_language",
+                        "core_eventlog_action"})  # signed action links of events: the token is the permission
     #: the FlaskSpark login provider this access needs (FlaskSpark(login_provider=...)), None: none
     LOGIN_PROVIDER: str | None = None
     #: is there a role x area matrix to edit («Settings › Access»)?

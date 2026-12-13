@@ -35,7 +35,8 @@ operations matter more than a front-end build of their own.
   [browser JavaScript](#browser-javascript), [translations](#translations), [live data](#live-data)
 - [Running modular apps](#running-modular-apps): [services and the command line](#services-and-the-command-line),
   [status](#service-directory-and-status-tiles), [systemd](#systemd), [leadership](#leadership),
-  [job queue](#job-queue), [notifications](#notifications), [guardian](#guardian), [backups](#backups),
+  [job queue](#job-queue), [notifications](#notifications), [event log](#event-log), [guardian](#guardian),
+  [backups](#backups),
   [secrets](#secrets), [NATS users](#nats-users-and-permissions), [sessions](#sessions), [deployment](#deployment)
 - [Web components](#web-components)
 - [Markdown](#markdown)
@@ -1217,7 +1218,9 @@ Projects with `config.yaml`, `themes/<name>/` and `web/` (`web/app`, `web/wsgi.p
 | `notifications.enabled` | `false` | Runs the notifications service; messages then go through the job queue. See [Notifications](#notifications). |
 | `notifications.click` | – | Default link of a notification (e.g. the app's URL). |
 | `notifications.language` | the first of `app.locales` | The language of the guardian's findings and of notifications sent as source texts. |
-| `notifications.history` | `false` | Keep every notification sent in `STATE_DIR/notifications/history.jsonl` (`notify.history()`). |
+| `notifications.history` | `false` | Keep every notification sent in the [event log](#event-log) (`notify.history()`). |
+| `eventlog.base_url` | – | The application's address (e.g. `https://app.example`): events sent through the Notifier get buttons, signed links to `/eventlog/action/<token>`. Without it, no buttons. |
+| `eventlog.retention_days` | `critical: 730, warning: 365, info: 90, log: 30` | Days resolved events and events without a key stay, per severity (`0`: forever). Active problems always stay. |
 | `guardian.enabled` | `false` | Runs the guardian. Its other keys override the guardian's settings. See [Guardian](#guardian). |
 | `backup` | – | Settings of `<app> backup` (`dir`, `retention`, `state`, `max_age_hours`, `mirror_dir`, `include`); with the section the status shows a backup tile. See [Backups](#backups). |
 
@@ -2055,11 +2058,38 @@ notify.Notifier().send("Import failed", "The file had no rows.", priority=notify
 - With `notifications: {enabled: true}` the message goes into the job queue and the notifications service delivers it, with retries. Otherwise (or when the queue can't take it) it goes out at once; what can't be sent waits in `STATE_DIR/notify/outbox.jsonl` and goes out later.
 - A message delivered late says so in its title. `Notifier(enabled=...)` takes the sending module's mute switches per `category`.
 - **Texts**: title and message may be English source texts (`N_()`, with `%(name)s` filled from `params=`): `send()` translates them into the application's language (`notifications.language`, else the first of `app.locales`) with the catalogues of the core, the modules and the app (`flaskspark.core.i18n.gettext(text, locale=None, **params)`, for any text outside a request). A text that is no source text goes out as it is.
-- **History** (opt-in, `notifications: {history: true}`): every message sent (muted ones marked `muted`) is appended to `STATE_DIR/notifications/history.jsonl` (cut to its newer half beyond 2 MB); `notify.history(limit=100)` reads the latest, newest first.
+- **History** (opt-in, `notifications: {history: true}`): every message sent (muted ones marked `muted`) goes into the [event log](#event-log) (type `notification`); `notify.history(limit=100)` reads the latest, newest first.
+- **Events**: `Notifier().report(event)` stores an event in the [event log](#event-log) and sends it, rendered for each channel, when it is new or became more severe (`LOG` events are only stored); `Notifier().resolve(source, key)` sends the resolved message. A channel says how events are rendered for it (`NotificationChannel.render_kind`: `ntfy`, `mail`, `text`).
 
 ```python
 notify.Notifier().send(N_("Import of %(file)s failed"), N_("The file had no rows."), params={"file": name})
 ```
+
+### Event log
+What the sources of an application report (an alert, a finished job, «washing machine done») in one form, stored with severity and status and shown and sent the same way everywhere (`flaskspark.core.eventlog`, tables `core_events`, `core_event_severities`, `core_event_action_uses`):
+
+```python
+from flaskspark.core import eventlog, notify
+from flaskspark.core.eventlog import Action, Event
+from flaskspark.core.module import N_
+
+event = Event(source="backup", type="backup.failed", key="backup:db", severity=eventlog.CRITICAL,
+              title=N_("Backup failed"), summary=N_("The copy of %(db)s did not pass its check."), params={"db": "app.db"},
+              details=[("Size", "0 B")], links=[("Logs", "https://logs.example/backup")],
+              actions=[Action("backup.retry", N_("Try again"))])
+notify.Notifier().report(event)              # stored; sent because it is new
+notify.Notifier().resolve("backup", "backup:db")   # resolved; the resolved message is sent
+eventlog.report(event)                       # only stored (eventlog.Reported: event, created, escalated)
+```
+
+- **Severities**: `CRITICAL`, `WARNING`, `INFO`, `LOG` (only kept, never sent). The source suggests one; `eventlog.set_severity(source, type, severity)` sets another for a type (applied to events reported later, the source's stays in `suggested`).
+- **Status**: an event with a `key` is a problem (`open` → `acknowledged` → `resolved`). While it is active, the same source and key update it (`count`, `last_ts`, texts, details; the severity only rises, `Reported.escalated`) instead of adding a row. Without a key the status is `none`. `eventlog.acknowledge(id, user_id)`, `eventlog.resolve(source, key, summary=None)`.
+- **Texts**: title, summary and the labels of details and actions are English source texts with `%(name)s` from `params`, translated when shown.
+- **Areas**: `area` names the application's area whose users may see the event (`eventlog.query(areas=[...])`; `None` in the list: the events without an area).
+- **Incidents**: `eventlog.attach(event_id, incident_id)` makes an event part of another one; `eventlog.children(incident_id)`, `eventlog.query(top_level=True)`.
+- **Retention**: resolved events and events without a key are removed after `eventlog.retention_days` (per severity); active problems stay. `report()` prunes at most once an hour, `eventlog.prune()` on demand.
+- **Rendering** (`eventlog.render.render(event, kind)`): title `[<source>] <subject>: <title>` («Resolved: …» when resolved), the summary, the details as `label: value` lines, a line for repeats, priority and tag (emoji) by severity, within the limits of the kind (`ntfy`: 4096 bytes, three buttons; `text`: 2000 bytes, links in the text instead of buttons; `mail`: none). `render.source_label(source, label)` names a source; `render.register(kind, limits | renderer=fn)` adds a kind.
+- **Actions**: a button outside the application is a signed link (`eventlog.actions.sign(event_id, action)`, HMAC with `APP_SECRET_KEY` or `APP_SECRET_KEY_EVENTLOG`) that expires (a day) and works once. It lands on `/eventlog/action/<token>` (no sign-in: the token is the permission): GET shows the event and a button, POST (also ntfy's «http» buttons) runs the handler the module registered with `eventlog.actions.register(name, handler)` (`handler(event, user_id) -> text`).
 
 ### Guardian
 With `guardian: {enabled: true}` the guardian service runs every check every `interval` seconds and notifies (straight to the channels, not through the queue) about new, lasting and resolved findings. The core checks NATS, the services (no live instance for `service_grace` seconds) and, with the notifications service, the queue; a module adds checks with `Module.guard_checks()`: subclasses of `GuardCheck` (`flaskspark.core.services.guardian`) with `run(ctx)` returning `Finding`s (`Finding(key, level, title, message, grace=0, params={})`: title and message are English source texts with `%(name)s` from `params`, a param whose name ends in `label` is a source text too; the guardian sends them in the application's language, the status tile shows them in the visitor's), optional `react()` and `DEFAULTS` (settings, overridable in the `guardian` section). Its settings: `interval` (30), `reminder_critical_minutes` (30), `reminder_warning_minutes` (240), `failing_minutes` (5), `nats_grace` (60), `service_grace` (120), `notify_stuck_minutes` (5). After each run the status tiles reload.
