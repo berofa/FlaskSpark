@@ -41,6 +41,14 @@ The command line (flaskspark-event, see main()):
     flaskspark-event run --source backup --type backup.run --key backup:db [--title NAME] -- /usr/local/bin/backup
     flaskspark-event flush
     flaskspark-event spool
+
+Beyond events, for a script that works with the application over NATS (same connection and user):
+    flaskspark-event send ... --action security.shutdown="Shut down"[:auto]   an action of the event (a button)
+    flaskspark-event kv event_actions homelab [--cache FILE]   a key-value entry; --cache keeps a copy and answers from
+                                                               it while NATS can't be reached
+    flaskspark-event request eventlog.maintenance '{"op": "list"}'   a NATS request, prints the answer
+    flaskspark-event serve securitycheck.shutdown -- /usr/local/bin/handler   answers requests: the handler gets the
+                                                               request on stdin, its stdout (JSON) is the answer
 """
 
 from __future__ import annotations
@@ -384,6 +392,112 @@ async def flush_async(spool: Spool | None = None, environ=None, timeout: float =
 
 
 # --- wrapping a run -------------------------------------------------------------------------------------------------------
+# --- key-value, requests, answering ------------------------------------------------------------------------------------
+async def kv_get(bucket: str, key: str, timeout: float = 3.0, environ=None) -> bytes | None:
+    """An entry of a key-value bucket (None: no such key)."""
+    from nats.js.errors import KeyNotFoundError
+
+    nc = await connect(timeout, environ)
+    try:
+        kv = await nc.jetstream(timeout=timeout).key_value(bucket)
+        try:
+            entry = await kv.get(key)
+        except KeyNotFoundError:
+            return None
+        return entry.value
+    finally:
+        await nc.close()
+
+
+async def request(subject_: str, data: bytes, timeout: float = 10.0, environ=None) -> bytes:
+    nc = await connect(3.0, environ)
+    try:
+        return (await nc.request(subject_, data, timeout=timeout)).data
+    finally:
+        await nc.close()
+
+
+def _kv_command(args) -> int:
+    try:
+        value = asyncio.run(kv_get(args.bucket, args.key))
+    except Exception as exc:  # noqa: BLE001 - NATS not reachable, no rights, no bucket
+        if args.cache and args.cache.exists():
+            print(f"NATS not reachable ({type(exc).__name__}): the copy of "
+                  f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(args.cache.stat().st_mtime))}", file=sys.stderr)
+            sys.stdout.write(args.cache.read_text())
+            return 0
+        print(f"NATS not reachable: {exc}", file=sys.stderr)
+        return 1
+    if value is None:
+        print(f"{args.bucket}: no key {args.key}", file=sys.stderr)
+        if args.cache:
+            args.cache.unlink(missing_ok=True)
+        return 3
+    text = value.decode()
+    if args.cache:
+        args.cache.parent.mkdir(parents=True, exist_ok=True)
+        tmp = args.cache.with_suffix(args.cache.suffix + ".tmp")
+        tmp.write_text(text)
+        tmp.replace(args.cache)
+    sys.stdout.write(text)
+    return 0
+
+
+def _request_command(args) -> int:
+    try:
+        answer = asyncio.run(request(args.subject, args.data.encode(), args.timeout))
+    except Exception as exc:  # noqa: BLE001 - no responders, timeout, NATS not reachable
+        print(f"no answer on {args.subject}: {type(exc).__name__} {exc}", file=sys.stderr)
+        return 1
+    sys.stdout.write(answer.decode(errors="replace") + "\n")
+    return 0
+
+
+async def answer_with(cmd: list[str], data: bytes, timeout: float = 60.0) -> bytes:
+    """The answer to one request: the command's stdout (JSON), else {"ok": false, "error": …}."""
+    def fail(text: str) -> bytes:
+        return json.dumps({"ok": False, "error": text}).encode()
+
+    try:
+        proc = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.PIPE,
+                                                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        out, err = await asyncio.wait_for(proc.communicate(data), timeout)
+    except asyncio.TimeoutError:
+        proc.kill()
+        return fail(f"the handler took longer than {timeout:g} s")
+    except OSError as exc:
+        return fail(f"the handler did not start: {exc}")
+    text = out.decode(errors="replace").strip()
+    try:
+        json.loads(text)
+    except ValueError:
+        tail = (err.decode(errors="replace").strip().splitlines() or [f"exit code {proc.returncode}"])[-1]
+        return fail(f"the handler gave no answer: {tail}")
+    return text.encode()
+
+
+async def serve(subject_: str, cmd: list[str], queue: str = "", timeout: float = 60.0, environ=None,
+                stop: asyncio.Event | None = None) -> None:
+    """Answer the requests of a subject with a command until stopped (reconnects by itself)."""
+    import nats
+
+    async def on_request(msg):
+        if msg.reply:
+            await msg.respond(await answer_with(cmd, msg.data, timeout))
+
+    async def on_error(exc):
+        log.warning("NATS: %s", exc)
+
+    nc = await nats.connect(name="flaskspark-event serve", max_reconnect_attempts=-1, reconnect_time_wait=2,
+                            error_cb=on_error, inbox_prefix="_INBOX.events", **nats_options(environ))
+    await nc.subscribe(subject_, queue=queue, cb=on_request)
+    log.info("answering %s with %s", subject_, shlex.join(cmd))
+    try:
+        await (stop or asyncio.Event()).wait()
+    finally:
+        await nc.drain()
+
+
 def run_command(command: list[str], tail: int = 20, echo=None) -> dict:
     """Run a command (its output passes through to `echo`, default stdout) and say how it went: {command, exit_code,
     started, ended, duration, output (its last `tail` lines)}."""
@@ -451,6 +565,13 @@ def _pair(text: str) -> tuple[str, str]:
     return label.strip(), value
 
 
+def _action(text: str) -> dict:
+    """NAME=LABEL[:auto] (auto: the source allows it to run without asking)."""
+    name, label = _pair(text)
+    auto = label.endswith(":auto")
+    return {"name": name, "label": label.removesuffix(":auto") or name, "auto": auto}
+
+
 def _json_object(text: str) -> dict:
     try:
         found = json.loads(text)
@@ -484,6 +605,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--link", action="append", type=_pair, default=[], metavar="LABEL=URL")
     s.add_argument("--data", type=_json_object, default={}, metavar="JSON")
     s.add_argument("--resolve", action="store_true", help="the problem of --key is over")
+    s.add_argument("--action", action="append", type=_action, default=[], metavar="NAME=LABEL[:auto]",
+                   help="an action of the event (a button where it is shown)")
 
     r = sub.add_parser("run", help="run a command and report how it went (exit code, duration, output)")
     common(r, title_required=False)
@@ -494,6 +617,20 @@ def parser() -> argparse.ArgumentParser:
 
     sub.add_parser("flush", help="send what waits in the spool")
     sub.add_parser("spool", help="list what waits in the spool")
+
+    k = sub.add_parser("kv", help="print an entry of a key-value bucket")
+    k.add_argument("bucket")
+    k.add_argument("key")
+    k.add_argument("--cache", type=Path, help="keep a copy here and print it while NATS can't be reached")
+    q = sub.add_parser("request", help="send a NATS request and print the answer")
+    q.add_argument("subject")
+    q.add_argument("data", nargs="?", default="{}", help="the request (JSON, default {})")
+    q.add_argument("--timeout", type=float, default=10.0)
+    v = sub.add_parser("serve", help="answer the NATS requests of a subject with a command")
+    v.add_argument("subject")
+    v.add_argument("--queue", default="", help="a queue group (one of several instances answers)")
+    v.add_argument("--timeout", type=float, default=60.0, help="seconds the command may take")
+    v.add_argument("cmd", nargs=argparse.REMAINDER, help="-- the command: the request on stdin, the answer on stdout")
     return p
 
 
@@ -515,10 +652,21 @@ def main(argv: list[str] | None = None) -> int:
             except Exception as exc:  # noqa: BLE001
                 print(f"NATS not reachable: {exc}; waiting {len(spool)}", file=sys.stderr)
                 return 1
+        if args.command == "kv":
+            return _kv_command(args)
+        if args.command == "request":
+            return _request_command(args)
+        if args.command == "serve":
+            cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
+            if not cmd:
+                print("serve: the command is missing (after --)", file=sys.stderr)
+                return 2
+            asyncio.run(serve(args.subject, cmd, queue=args.queue, timeout=args.timeout))
+            return 0
         if args.command == "send":
             msg = make(args.source, args.type_, args.title or args.key or "", severity=args.severity, key=args.key,
                        subject=args.subject, summary=args.summary, details=args.detail, links=args.link,
-                       data=args.data, resolve=args.resolve)
+                       actions=args.action, data=args.data, resolve=args.resolve)
             print(send(msg, spool))
             return 0
         cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd

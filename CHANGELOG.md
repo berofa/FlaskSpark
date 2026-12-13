@@ -17,6 +17,9 @@ All notable changes to this project are documented in this file.
   `maintenance start|end|list`, NATS requests on `eventlog.maintenance` (the notifications service answers).
 - Rules for the sources (`eventlog.actionrules`): the notifications service writes the rules' action settings into the
   NATS bucket `event_actions` (key per source, `_all` for rules without one), for sources that act on their own.
+- `flaskspark-event`: `send --action NAME=LABEL[:auto]` (actions of an event), `kv BUCKET KEY [--cache FILE]` (an
+  entry of a key-value bucket, from a local copy while NATS can't be reached), `request SUBJECT JSON` and
+  `serve SUBJECT -- CMD` (answers the requests of a subject with a command: request on stdin, answer on stdout).
 
 ## [1.3.1] - 2026-12-13
 
