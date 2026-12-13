@@ -65,6 +65,8 @@ flaskspark = "flaskspark.core.cli:main"
 flaskspark-event = "flaskspark.core.eventclient:main"
 # The event gateway: webhooks -> JetStream, with an emergency path (needs the extra "core"; no application needed).
 flaskspark-event-gateway = "flaskspark.core.gateway.server:main"
+# The watch off site: expects the services' heartbeats, alarm over ntfy or mail when they stop (extra "core").
+flaskspark-event-watch = "flaskspark.core.gateway.watch:main"
 
 [project.entry-points."babel.extractors"]
 # Browser scripts with template literals (pybabel: `[flaskspark_js: **/static/**.js]` in babel.cfg).

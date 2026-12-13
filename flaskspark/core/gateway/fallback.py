@@ -70,19 +70,24 @@ class EmergencySender:
             log.warning("emergency ntfy not healthy: %s", exc)
             return False
 
+    def note(self, waited: float) -> str:
+        """The line under every message: where it comes from."""
+        from .. import i18n
+        from ..module import N_
+
+        return i18n.gettext(N_("Sent by the event gateway: the application has not processed this event for "
+                               "%(minutes)s minutes."), locale=self.cfg.language, minutes=max(1, round(waited / 60)))
+
     def entry(self, msg: dict, kind: str, waited: float) -> dict:
         """The message of an event for a kind (ntfy, mail), rendered like the application does."""
-        from .. import i18n
         from ..eventlog import render
         from ..eventlog.model import Event
-        from ..module import N_
 
         event = Event(source=msg["source"], type=msg["type"], title=msg["title"], severity=msg["severity"],
                       subject=msg["subject"], summary=msg["summary"], key=msg["key"], params=msg["params"],
                       details=msg["details"], links=msg["links"], data=msg["data"], ts=msg["ts"], id=msg["id"])
         rendered = render.render(event, kind, locale=self.cfg.language)
-        note = i18n.gettext(N_("Sent by the event gateway: the application has not processed this event for "
-                               "%(minutes)s minutes."), locale=self.cfg.language, minutes=max(1, round(waited / 60)))
+        note = self.note(waited)
         text = render.cut("\n".join([rendered.text, "", note]) if rendered.text else note,
                           render.LIMITS.get(kind, render.Limits()).text_bytes)
         return {"ts": msg["ts"], "title": rendered.title, "message": text, "priority": rendered.priority,

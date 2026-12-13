@@ -2338,6 +2338,26 @@ notifications:
 - Sources (`NATS_EVENTS_USER`, one user per source is best): publish `events.<source>` only; subscribe `_INBOX.events.>` (the JetStream acknowledgement).
 - `notify` with the intake: the stream `EVENTS` (info, create, its consumer `notifications`: `$JS.API.CONSUMER.*.EVENTS.notifications`, `$JS.API.CONSUMER.MSG.NEXT.EVENTS.notifications`, acks `$JS.ACK.EVENTS.notifications.>`), the bucket `events_done` (read, write, create) and `events_fallback` (read).
 
+#### The watch off site
+
+`flaskspark-event-watch` (`flaskspark.core.gateway.watch`, extra `core`) runs on another host, off site, and expects
+the heartbeats of the application's services (`ms.<service>.heartbeat`, [service directory](#guardian)). Typically it
+has a NATS of its own that the application's cluster reaches as a **leaf node** (only outgoing connections at home)
+with an account that carries nothing but these subjects. When none of a watched service's heartbeats came for
+`EVENT_WATCH_AFTER` seconds it sends one critical alarm naming every silent service, a reminder every
+`EVENT_WATCH_REMIND_HOURS`, and one message when all are back; over ntfy when healthy, else mail, rendered like the
+emergency path. After its own start it waits `EVENT_WATCH_AFTER` before it judges.
+
+| Variable | Default | |
+|---|---|---|
+| `NATS_URL`, `NATS_EVENTS_USER`, `NATS_EVENTS_PASSWORD` | `nats://127.0.0.1:4222` | its NATS |
+| `EVENT_WATCH_SERVICES` | – | the services to watch, comma separated (e.g. `notifications,guardian`) |
+| `EVENT_WATCH_AFTER` | `300` | seconds without a heartbeat before the alarm |
+| `EVENT_WATCH_REMIND_HOURS` | `6` | repeat a lasting alarm (`0`: never) |
+| `EVENT_WATCH_CHECK` | `30` | seconds between checks |
+| `EVENT_WATCH_NAME` | `home` | how the alarm names what is watched |
+| `EVENT_WATCH_LANGUAGE`, `EVENT_WATCH_NTFY_*`, `EVENT_WATCH_SMTP_*`, `EVENT_WATCH_MAIL_TO` | | where the alarm goes, as `EVENT_GATEWAY_*` |
+
 ### Guardian
 With `guardian: {enabled: true}` the guardian service runs every check every `interval` seconds and notifies (straight to the channels, not through the queue) about new, lasting and resolved findings. The core checks NATS, the services (no live instance for `service_grace` seconds) and, with the notifications service, the queue; a module adds checks with `Module.guard_checks()`: subclasses of `GuardCheck` (`flaskspark.core.services.guardian`) with `run(ctx)` returning `Finding`s (`Finding(key, level, title, message, grace=0, params={})`: title and message are English source texts with `%(name)s` from `params`, a param whose name ends in `label` is a source text too; the guardian sends them in the application's language, the status tile shows them in the visitor's), optional `react()` and `DEFAULTS` (settings, overridable in the `guardian` section). Its settings: `interval` (30), `reminder_critical_minutes` (30), `reminder_warning_minutes` (240), `failing_minutes` (5), `nats_grace` (60), `service_grace` (120), `notify_stuck_minutes` (5). After each run the status tiles reload.
 
