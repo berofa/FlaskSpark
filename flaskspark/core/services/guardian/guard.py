@@ -1,4 +1,13 @@
-"""Keeping, reporting and reminding the guardian's findings."""
+"""Keeping, reporting and reminding the guardian's findings.
+
+With a reporter (the Notifier of the event log, #12) a finding becomes an event of the source "guardian" (type: the
+kind of check, the key's first part; subject: the service, "flaskspark-<name>", or the part checked; key
+"guardian:<finding key>"): the event log keeps it, the users' rules and maintenance decide who hears of it and when, and
+its end resolves it. The emergency way stays direct (the channels, with reminders and «resolved»): what the event
+log's delivery itself depends on (EMERGENCY: NATS down, the notification queue, the notifications service, the
+guardian's own failure, the service directory), every finding while NATS is away, and a finding whose event can't be
+stored. Without a reporter every finding goes the direct way (as before).
+"""
 
 from __future__ import annotations
 
@@ -16,6 +25,31 @@ from .base import CRITICAL, Finding, GuardCheck, GuardContext, render, settings
 log = logging.getLogger(__name__)
 
 PRIORITY = {"critical": 5, "warning": 4, "resolved": 2}
+SOURCE = "guardian"
+#: the findings (key prefixes) that always go the direct way: the event log could not deliver them
+EMERGENCY = ("nats:down", "notify:", "guard:", "directory:", "service:notifications")
+DIRECT, EVENT = "direct", "event"
+
+
+def is_emergency(key: str) -> bool:
+    return any(key == p or key.startswith(p if p.endswith(":") else p + ":") or key == p.rstrip(":")
+               for p in EMERGENCY)
+
+
+def service_objects(services) -> list[dict]:
+    """The services the guardian watches as monitored objects (flaskspark.core.eventlog.objects, kind "service")."""
+    from flaskspark.core.service import process_name
+
+    return [{"key": process_name(s.name), "kind": "service", "name": s.label} for s in services]
+
+
+def _subject(key: str) -> str:
+    from flaskspark.core.service import process_name
+
+    kind, _sep, rest = key.partition(":")
+    if kind == "service" and rest:
+        return process_name(rest.split(":")[0])
+    return rest.split(":")[0] if rest else kind
 TAGS = {"critical": ["rotating_light"], "warning": ["warning"], "resolved": ["white_check_mark"]}
 
 
@@ -39,9 +73,10 @@ class Guard:
     """Keeps the findings between runs (findings.json) and reports new, lasting and resolved ones."""
 
     def __init__(self, cfg, notifier, checks: list[GuardCheck] | None = None, opt: dict | None = None,
-                 state_file: Path | None = None, context=GuardContext):
+                 state_file: Path | None = None, context=GuardContext, reporter=None):
         self.cfg = cfg
-        self.notifier = notifier
+        self.notifier = notifier  # the direct way (the channels)
+        self.reporter = reporter  # the event log's Notifier (report, resolve), None: everything direct
         self.checks = default_checks(cfg) if checks is None else checks
         self.opt = opt or settings(cfg, self.checks)
         self.context = context  # GuardContext or a factory (cfg, opt, now) -> context (tests)
@@ -89,6 +124,7 @@ class Guard:
             reminder = self.opt[f"reminder_{f.level}_minutes"] * 60
             title, message = self._t(f.title, f.params), self._t(f.message, f.params)
             if entry["alerted"] is None and now - entry["first"] >= f.grace:
+                note = None
                 if f.check is not None:
                     try:
                         note = f.check.react(ctx, f)
@@ -97,16 +133,25 @@ class Guard:
                         note = None
                     if note:
                         message += " " + self._t(note)
-                sent.append(self._send(title, message, f.level))
-                entry["alerted"] = now
-            elif entry["alerted"] and now - entry["alerted"] >= reminder:
+                via = self._report(key, f, note, nats_ok=bool(ctx.nats().get("ok")))
+                if via == DIRECT:
+                    sent.append(self._send(title, message, f.level))
+                else:
+                    sent.append({"title": title, "message": message, "level": f.level, "via": EVENT})
+                entry["alerted"], entry["via"] = now, via
+            elif entry["alerted"] and entry.get("via", DIRECT) == DIRECT and now - entry["alerted"] >= reminder:
                 sent.append(self._send(self._t(N_("%(title)s (still)"), {"title": title}),
                                        self._t(N_("Since %(time)s: %(message)s"),
                                                {"time": clock(entry["first"], now), "message": message}), f.level))
                 entry["alerted"] = now
         for key in [k for k in known if k not in current]:
             entry = known.pop(key)
-            if entry.get("alerted"):
+            if entry.get("alerted") and entry.get("via") == EVENT:
+                try:
+                    self.reporter.resolve(SOURCE, f"{SOURCE}:{key}")
+                except Exception:  # noqa: BLE001 - the event stays open; nothing else to do
+                    log.exception("guardian: resolve of %s", key)
+            elif entry.get("alerted"):
                 title = self._t(entry["title"], entry.get("params"))
                 sent.append(self._send(self._t(N_("Resolved: %(title)s"), {"title": title}),
                                        self._t(N_("Fine again since %(now)s (since %(first)s)."),
@@ -127,10 +172,26 @@ class Guard:
                         "source": {"title": f.get("title"), "message": f.get("message"), "params": params}})
         return {"last_check": self.state.get("last_check"), "interval": self.opt["interval"], "findings": out}
 
+    def _report(self, key: str, f: Finding, note: str | None, nats_ok: bool) -> str:
+        """Report a finding as an event when it may (EVENT), else DIRECT (the caller sends it)."""
+        if self.reporter is None or not nats_ok or is_emergency(key):
+            return DIRECT
+        from flaskspark.core.eventlog import Event
+
+        details = [(N_("Reaction"), self._t(note))] if note else []
+        try:
+            self.reporter.report(Event(source=SOURCE, type=key.partition(":")[0] or "check", subject=_subject(key),
+                                       key=f"{SOURCE}:{key}", severity=f.level, title=f.title, summary=f.message,
+                                       params=dict(f.params), details=details))
+        except Exception:  # noqa: BLE001 - the event log is away: the direct way
+            log.exception("guardian: %s not stored as an event, sent directly", key)
+            return DIRECT
+        return EVENT
+
     def _send(self, title: str, message: str, level: str) -> dict:
         self.notifier.send(self._t(N_("Guardian: %(title)s"), {"title": title}), message, priority=PRIORITY[level],
                            tags=TAGS[level])
-        return {"title": title, "message": message, "level": level}
+        return {"title": title, "message": message, "level": level, "via": DIRECT}
 
     def _save(self) -> None:
         try:

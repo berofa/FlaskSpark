@@ -1,7 +1,8 @@
 """The guardian as a service: every guardian.interval seconds one run of all checks (in a thread: the checks are
 synchronous); after each run the status tiles reload (ev.all.services). In between it watches the service directory
 and the NATS servers (watch.StatusWatch) and tells the status tiles of a change at once; a change also brings the next
-run forward (at most one per watch.RUN_GAP seconds). Its notifications go straight to the channels (Notifier
+run forward (at most one per watch.RUN_GAP seconds). With the notifications service on, its findings are events of the
+event log (guard.py, #12); what the event log's delivery depends on goes straight to the channels (Notifier
 queue=False): it reports on the system the queue runs on.
 
 NATS user "guardian" (NATS_GUARDIAN_USER / NATS_GUARDIAN_PASSWORD): reads the service directory (and subscribes to
@@ -44,8 +45,11 @@ class GuardianService(AsyncService):
     async def create(cls, nc) -> GuardianService:
         from flaskspark.core import config
 
+        from flaskspark.core.core_module import enabled
+
         cfg = config.load()
-        return cls(nc, Guard(cfg, Notifier(cfg, queue=False)))
+        reporter = Notifier(cfg) if enabled(cfg, "notifications") else None
+        return cls(nc, Guard(cfg, Notifier(cfg, queue=False), reporter=reporter))
 
     def details(self) -> dict:
         return self.guard.summary()

@@ -5,6 +5,10 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- The guardian's findings are events of the source `guardian` (#12): the users' rules, maintenance, the event page and the
+  event log's «resolved» apply. Only the emergency way (NATS, the notification queue, the notifications service, the
+  service directory, the guardian failing; everything while NATS is away) still goes straight to the channels. The
+  watched services are monitored objects (kind `service`, provider `services`).
 - «Settings» has the tab «Events» (`/settings#events`, admins, #10): maintenances (start, end), the severity per type of
   event, and the jobs with schedule, grace and label (edited in a dialog, removed, also set up before their first
   run). API `POST /settings/events` (actions `maintenance_start`, `maintenance_end`, `severity`, `save_job`,
