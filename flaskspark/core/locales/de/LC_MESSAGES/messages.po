@@ -2011,45 +2011,58 @@ msgstr "Betroffen"
 msgid "Not yet"
 msgstr "Noch nicht"
 
+#, python-format
 msgid "Partly resolved: %(what)s"
 msgstr "Teilweise behoben: %(what)s"
 
+#, python-format
 msgid "Maintenance of %(subject)s: %(minutes)s min"
 msgstr "Wartung von %(subject)s: %(minutes)s min"
 
+#, python-format
 msgid "Maintenance of %(subject)s ended"
 msgstr "Wartung von %(subject)s beendet"
 
+#, python-format
 msgid "Run missing: %(job)s"
 msgstr "Lauf fehlt: %(job)s"
 
+#, python-format
 msgid "Due %(expected)s (%(schedule)s), the last run started %(last)s."
 msgstr "Fällig %(expected)s (%(schedule)s), der letzte Lauf begann %(last)s."
 
+#, python-format
 msgid "Ran again: %(time)s."
 msgstr "Wieder gelaufen: %(time)s."
 
+#, python-format
 msgid "No sign of life: %(name)s"
 msgstr "Kein Lebenszeichen: %(name)s"
 
+#, python-format
 msgid "No heartbeat of %(services)s for %(minutes)s minutes (the last %(last)s)."
 msgstr "Kein Herzschlag von %(services)s seit %(minutes)s Minuten (der letzte %(last)s)."
 
+#, python-format
 msgid "Still no sign of life: %(name)s"
 msgstr "Weiterhin kein Lebenszeichen: %(name)s"
 
+#, python-format
 msgid "No heartbeat of %(services)s since %(since)s."
 msgstr "Kein Herzschlag von %(services)s seit %(since)s."
 
+#, python-format
 msgid "Sign of life again: %(name)s"
 msgstr "Wieder ein Lebenszeichen: %(name)s"
 
+#, python-format
 msgid "All heartbeats are back (silent since %(since)s)."
 msgstr "Alle Herzschläge sind zurück (still seit %(since)s)."
 
 msgid "Sent by the watch off site."
 msgstr "Gesendet vom Wächter ausser Haus."
 
+#, python-format
 msgid "Edit the channel %(name)s"
 msgstr "Kanal %(name)s bearbeiten"
 
@@ -2065,9 +2078,11 @@ msgstr "Regel hinzufügen"
 msgid "Rule"
 msgstr "Regel"
 
+#, python-format
 msgid "Rule for %(kind)s"
 msgstr "Regel für %(kind)s"
 
+#, python-format
 msgid "Rule for «%(severity)s»"
 msgstr "Regel für «%(severity)s»"
 
@@ -2077,8 +2092,13 @@ msgstr "Typ"
 msgid "What reaches you per severity, unless a rule of a source below says otherwise."
 msgstr "Was dich pro Schweregrad erreicht, sofern unten eine Regel einer Quelle nichts anderes sagt."
 
-msgid "Which events reach you over which channel. A ticked box is saved at once; time window, summary, conditions and actions are under «Details». Without a rule you get no notification; the events are always in the event log."
-msgstr "Welche Ereignisse dich über welchen Kanal erreichen. Ein Häkchen wird sofort gespeichert; Zeitfenster, Zusammenfassung, Bedingungen und Aktionen findest du unter «Details». Ohne Regel erhältst du keine Benachrichtigung; die Ereignisse stehen immer im Ereignisprotokoll."
+msgid ""
+"Which events reach you over which channel. A ticked box is saved at once; time window, summary, conditions and "
+"actions are under «Details». Without a rule you get no notification; the events are always in the event log."
+msgstr ""
+"Welche Ereignisse dich über welchen Kanal erreichen. Ein Häkchen wird sofort gespeichert; Zeitfenster, "
+"Zusammenfassung, Bedingungen und Aktionen findest du unter «Details». Ohne Regel erhältst du keine Benachrichtigung; "
+"die Ereignisse stehen immer im Ereignisprotokoll."
 
 msgid "also resolved"
 msgstr "auch Entwarnung"
@@ -2092,6 +2112,7 @@ msgstr "jeder Typ"
 msgid "time window"
 msgstr "Zeitfenster"
 
+#, python-format
 msgid "%(num)s rule"
 msgid_plural "%(num)s rules"
 msgstr[0] "%(num)s Regel"
@@ -2105,3 +2126,159 @@ msgstr "Weitere Regeln"
 
 msgid "with conditions"
 msgstr "mit Bedingungen"
+
+#, python-format
+msgid "%(n)s min"
+msgstr "%(n)s min"
+
+msgid "A job needs a source and a name."
+msgstr "Ein Job braucht eine Quelle und einen Namen."
+
+#, python-format
+msgid "A maintenance needs a subject and 1 to %(max)s minutes."
+msgstr "Eine Wartung braucht einen Betreff und 1 bis %(max)s Minuten."
+
+msgid "Add a job"
+msgstr "Job hinzufügen"
+
+msgid "Applies to events reported from now on. «The source's»: as the source reports it."
+msgstr "Gilt für Ereignisse, die ab jetzt gemeldet werden. «Wie die Quelle»: so, wie die Quelle es meldet."
+
+msgid ""
+"During a maintenance the events of its subject and of everything that depends on it are kept, but nobody is notified;"
+" what is still open at its end is reported then."
+msgstr ""
+"Während einer Wartung werden die Ereignisse ihres Betreffs und von allem, was davon abhängt, festgehalten, aber "
+"niemand wird benachrichtigt; was an ihrem Ende noch offen ist, wird dann gemeldet."
+
+msgid "Events"
+msgstr "Ereignisse"
+
+msgid "Failed"
+msgstr "Fehlgeschlagen"
+
+msgid "Grace"
+msgstr "Karenz"
+
+msgid "Grace (minutes)"
+msgstr "Karenz (Minuten)"
+
+msgid "How late a run may come before it counts as missing. Empty: the schedule's default."
+msgstr "Wie spät ein Lauf kommen darf, bevor er als fehlend gilt. Leer: der Standard des Zeitplans."
+
+msgid "Its name in the runs (the subject), e.g. nightly"
+msgstr "Sein Name in den Läufen (der Betreff), z.B. nightly"
+
+msgid "Job"
+msgstr "Job"
+
+#, python-format
+msgid "Job %(name)s"
+msgstr "Job %(name)s"
+
+msgid "Job removed."
+msgstr "Job entfernt."
+
+msgid "Job saved."
+msgstr "Job gespeichert."
+
+msgid "Jobs"
+msgstr "Jobs"
+
+msgid "Label"
+msgstr "Bezeichnung"
+
+msgid "Last run"
+msgstr "Letzter Lauf"
+
+msgid "Log only"
+msgstr "Nur Protokoll"
+
+msgid "Maintenance"
+msgstr "Wartung"
+
+msgid "Maintenance ended."
+msgstr "Wartung beendet."
+
+msgid "Maintenance started."
+msgstr "Wartung gestartet."
+
+msgid "Minutes"
+msgstr "Minuten"
+
+msgid "No events yet."
+msgstr "Noch keine Ereignisse."
+
+msgid "No job yet."
+msgstr "Noch kein Job."
+
+msgid "No maintenance running."
+msgstr "Keine Wartung aktiv."
+
+msgid "No run yet"
+msgstr "Noch kein Lauf"
+
+msgid "No such maintenance (any more)."
+msgstr "Diese Wartung gibt es nicht (mehr)."
+
+msgid "Reason"
+msgstr "Grund"
+
+#, python-format
+msgid "Remove the schedule of %(job)s? Its runs stay in the event log."
+msgstr "Zeitplan von %(job)s entfernen? Die Läufe bleiben im Ereignisprotokoll."
+
+msgid "Run missing"
+msgstr "Lauf fehlt"
+
+msgid "Schedule"
+msgstr "Zeitplan"
+
+#, python-format
+msgid "Schedule not possible: %(reason)s"
+msgstr "Zeitplan nicht möglich: %(reason)s"
+
+msgid ""
+"Scripts and timers that report their runs as events. With a schedule, a run that does not come in time is reported; a"
+" job may be set up before its first run."
+msgstr ""
+"Skripte und Timer, die ihre Läufe als Ereignisse melden. Mit Zeitplan wird ein Lauf gemeldet, der nicht rechtzeitig "
+"kommt; ein Job kann schon vor seinem ersten Lauf angelegt werden."
+
+#, python-format
+msgid "Severity of %(type)s"
+msgstr "Schweregrad von %(type)s"
+
+msgid "Severity per type"
+msgstr "Schweregrad pro Typ"
+
+msgid "Severity saved."
+msgstr "Schweregrad gespeichert."
+
+msgid "Shown instead of the name (optional)."
+msgstr "Wird statt des Namens angezeigt (optional)."
+
+msgid "Start maintenance"
+msgstr "Wartung starten"
+
+msgid "The source's"
+msgstr "Wie die Quelle"
+
+msgid "Unknown type or severity."
+msgstr "Unbekannter Typ oder Schweregrad."
+
+msgid "Who reports its runs, e.g. backup"
+msgstr "Wer die Läufe meldet, z.B. backup"
+
+msgid "default"
+msgstr "Standard"
+
+msgid "e.g. a host"
+msgstr "z.B. ein Host"
+
+msgid "End maintenance"
+msgstr "Wartung beenden"
+
+msgid "«every 15m», «every 6h», daily times «02:00, 14:00» or on weekdays «mon-fri 08:00». Empty: no schedule."
+msgstr "«every 15m», «every 6h», tägliche Zeiten «02:00, 14:00» oder an Wochentagen «mon-fri 08:00». Leer: kein Zeitplan."
+

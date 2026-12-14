@@ -1,0 +1,139 @@
+{#- The settings' tab «Events» (#10; flaskspark/settings.html, context: flaskspark.core.web.views.settings_events
+    .page_context as `ev`): maintenances, the severity per type, the jobs. Every form posts to /settings/events
+    (<form data-fetch>, flaskspark/forms.js); a severity applies as soon as it is chosen (flaskspark/settings.js). -#}
+{% from "flaskspark/icons.html" import icon %}
+{% set events_url = url_for("core_settings_events") %}
+
+{%- macro job_form(form_id, job=None) -%}
+  <form action="{{ events_url }}" data-fetch novalidate id="{{ form_id }}" class="app-stack">
+    <input type="hidden" name="action" value="save_job">
+    {% if job %}
+      <input type="hidden" name="source" value="{{ job.source }}"><input type="hidden" name="subject" value="{{ job.subject }}">
+    {% else %}
+      <div class="app-grid-2">
+        <ui-input name="source" label="{{ _('Source') }}" required maxlength="64" help="{{ _('Who reports its runs, e.g. backup') }}"></ui-input>
+        <ui-input name="subject" label="{{ _('Job') }}" required maxlength="200" help="{{ _('Its name in the runs (the subject), e.g. nightly') }}"></ui-input>
+      </div>
+    {% endif %}
+    <ui-input name="label" label="{{ _('Label') }}" maxlength="200" value="{{ job.label if job else '' }}"
+              help="{{ _('Shown instead of the name (optional).') }}"></ui-input>
+    <div class="app-grid-2">
+      <ui-input name="schedule" label="{{ _('Schedule') }}" value="{{ job.schedule if job else '' }}" placeholder="every 6h"
+                help="{{ _('«every 15m», «every 6h», daily times «02:00, 14:00» or on weekdays «mon-fri 08:00». Empty: no schedule.') }}"></ui-input>
+      <ui-input type="number" name="grace" min="0" max="10080" step="1" label="{{ _('Grace (minutes)') }}"
+                value="{{ job.grace_minutes if job and job.grace_minutes is not none else '' }}"
+                help="{{ _('How late a run may come before it counts as missing. Empty: the schedule\'s default.') }}"></ui-input>
+    </div>
+  </form>
+{%- endmacro -%}
+
+{%- macro job_dialog(dialog_id, heading, job=None) -%}
+  <ui-dialog id="{{ dialog_id }}" heading="{{ heading }}">
+    {{ job_form(dialog_id ~ "-form", job) }}
+    <div slot="footer" class="d-flex gap-2">
+      <ui-button size="sm" variant="secondary" outline data-bs-dismiss="dialog">{{ _("Cancel") }}</ui-button>
+      <ui-button size="sm" variant="primary" type="submit" form="{{ dialog_id }}-form">{{ _("Save") if job else _("Add") }}</ui-button>
+    </div>
+  </ui-dialog>
+{%- endmacro -%}
+
+<div class="app-stack" data-settings-events>
+  <ui-card class="d-block" heading="{{ _('Maintenance') }}" icon="tools" data-settings-maintenance>
+    <p class="small fg-3">{{ _("During a maintenance the events of its subject and of everything that depends on it are kept, but nobody is notified; what is still open at its end is reported then.") }}</p>
+    {% if ev.maintenances %}
+      <ui-table size="sm" valign="middle" responsive><table class="mb-3">
+        <thead><tr><th>{{ _("Subject") }}</th><th>{{ _("Until") }}</th><th>{{ _("Reason") }}</th><th></th></tr></thead>
+        <tbody>
+          {% for m in ev.maintenances %}
+            <tr data-maintenance-row="{{ m.id }}">
+              <td class="fw-semibold">{{ m.subject }}</td><td class="text-nowrap">{{ m.until }}</td><td class="fg-3">{{ m.reason }}</td>
+              <td class="text-end">
+                <form action="{{ events_url }}" data-fetch class="d-inline">
+                  <input type="hidden" name="action" value="maintenance_end"><input type="hidden" name="id" value="{{ m.id }}">
+                  <ui-button size="sm" variant="secondary" outline type="submit">{{ _("End maintenance") }}</ui-button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table></ui-table>
+    {% else %}
+      <p class="mb-3" data-maintenance-none>{{ _("No maintenance running.") }}</p>
+    {% endif %}
+    <form action="{{ events_url }}" data-fetch data-reset novalidate class="app-grid-3 align-items-end">
+      <input type="hidden" name="action" value="maintenance_start">
+      <ui-input name="subject" label="{{ _('Subject') }}" required maxlength="200" placeholder="{{ _('e.g. a host') }}"></ui-input>
+      <ui-input type="number" name="minutes" label="{{ _('Minutes') }}" required min="1" max="{{ ev.maintenance_max }}" step="1" value="30"></ui-input>
+      <ui-input name="reason" label="{{ _('Reason') }}" maxlength="300"></ui-input>
+      <div><ui-button type="submit" size="sm" variant="primary">{{ _("Start maintenance") }}</ui-button></div>
+    </form>
+  </ui-card>
+
+  <ui-card class="d-block" heading="{{ _('Severity per type') }}" icon="sliders" data-settings-severities>
+    <p class="small fg-3">{{ _("Applies to events reported from now on. «The source's»: as the source reports it.") }}</p>
+    <ui-table size="sm" valign="middle" responsive hover><table class="mb-0">
+      <thead><tr><th>{{ _("Source") }}</th><th>{{ _("Type") }}</th><th>{{ _("Severity") }}</th></tr></thead>
+      <tbody>
+        {% for k in ev.severity_kinds %}
+          <tr data-severity-row="{{ k.key }}">
+            <td>{{ k.source }}</td><td>{{ k.type }}</td>
+            <td>
+              <form action="{{ events_url }}" data-fetch data-severity>
+                <input type="hidden" name="action" value="severity"><input type="hidden" name="kind" value="{{ k.key }}">
+                <ui-select name="severity" size="sm" aria-label="{{ _('Severity of %(type)s', type=k.type) }}" value="{{ k.severity }}">
+                  <option value=""{% if not k.severity %} selected{% endif %}>{{ _("The source's") }}</option>
+                  {% for key, label in ev.severity_labels.items() %}
+                    <option value="{{ key }}"{% if k.severity == key %} selected{% endif %}>{{ _(label) }}</option>
+                  {% endfor %}
+                </ui-select>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="3" class="fg-3">{{ _("No events yet.") }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></ui-table>
+  </ui-card>
+
+  <ui-card class="d-block" heading="{{ _('Jobs') }}" icon="clock" data-settings-jobs>
+    <p class="small fg-3">{{ _("Scripts and timers that report their runs as events. With a schedule, a run that does not come in time is reported; a job may be set up before its first run.") }}</p>
+    <ui-table size="sm" valign="middle" responsive hover><table class="mb-0">
+      <thead><tr><th>{{ _("Job") }}</th><th>{{ _("Schedule") }}</th><th>{{ _("Grace") }}</th><th>{{ _("Last run") }}</th><th></th></tr></thead>
+      <tbody>
+        {% for j in ev.jobs %}
+          <tr data-job-row="{{ j.key }}">
+            <td><div class="fw-semibold">{{ j.label or j.subject }}</div><div class="small fg-3">{{ j.source }} · {{ j.subject }}</div></td>
+            <td>{{ j.schedule or "–" }}</td>
+            <td class="text-nowrap">{{ _("%(n)s min", n=j.grace_minutes) if j.grace_minutes is not none else (_("default") if j.schedule else "–") }}</td>
+            <td class="text-nowrap">
+              {% if j.missing %}<ui-badge variant="warning">{{ _("Run missing") }}</ui-badge>
+              {% elif j.last_ok is false %}<ui-badge variant="danger">{{ _("Failed") }}</ui-badge>{% endif %}
+              {{ j.last or _("No run yet") }}
+            </td>
+            <td class="text-end text-nowrap">
+              <ui-button size="sm" variant="secondary" outline data-bs-toggle="dialog" data-bs-target="#job-dialog-{{ loop.index }}"
+                         title="{{ _('Edit') }}" label="{{ _('Edit') }}">{{ icon("pencil") }}</ui-button>
+              {% if j.schedule or j.label or j.grace_minutes is not none %}
+                <form action="{{ events_url }}" data-fetch class="d-inline" data-confirm="{{ _('Remove the schedule of %(job)s? Its runs stay in the event log.', job=j.label or j.subject) }}">
+                  <input type="hidden" name="action" value="delete_job"><input type="hidden" name="source" value="{{ j.source }}"><input type="hidden" name="subject" value="{{ j.subject }}">
+                  <ui-button size="sm" variant="danger" outline type="submit" title="{{ _('Remove') }}" label="{{ _('Remove') }}">{{ icon("trash") }}</ui-button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="fg-3">{{ _("No job yet.") }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></ui-table>
+    <div class="d-flex justify-content-end mt-3">
+      <ui-button size="sm" variant="primary" data-bs-toggle="dialog" data-bs-target="#job-dialog-new">{{ icon("plus") }} {{ _("Add a job") }}</ui-button>
+    </div>
+  </ui-card>
+</div>
+
+{% for j in ev.jobs %}
+  {{ job_dialog("job-dialog-" ~ loop.index, _("Job %(name)s", name=j.label or j.subject), j) }}
+{% endfor %}
+{{ job_dialog("job-dialog-new", _("Add a job")) }}
