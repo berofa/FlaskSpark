@@ -9,8 +9,20 @@ All notable changes to this project are documented in this file.
   event, and the jobs with schedule, grace and label (edited in a dialog, removed, also set up before their first
   run). API `POST /settings/events` (actions `maintenance_start`, `maintenance_end`, `severity`, `save_job`,
   `delete_job`).
+- Monitored objects (`flaskspark.core.eventlog.objects`, #11): one directory of what is watched (tables
+  `core_monitor_objects`, `core_monitor_links`) with kinds, keys, dependencies, checks and providers that find
+  objects; each event gets the object of its subject (`core_events.object_id`). An object an admin shares with a role
+  (share type `monitor_object`) shows its events to that role, beyond the areas (`eventlog.query(objects=…)`,
+  `eventlog.kinds(objects=…)`, `subscriptions.visible(event, areas, objects)`, notifications alike).
+  `objects.targets(check)` gives the targets of a check in the format of Prometheus `http_sd`. «Settings» has the tab
+  «Objects» (`/settings#objects`, `POST /settings/objects`). `Shareable.may_share()` lets other users than the owner
+  share an item (e.g. the admins the application's items); `shares.is_admin()`.
 
 ### Changed
+- The topology and the jobs' schedules live in the directory of the monitored objects: the migration moves
+  `core_event_topology` into objects and dependencies, `core_event_jobs` into objects of the kind `job` with the check
+  `schedule`, and drops both tables. `topology.register()`, `register_normalizer()`, `depends_on()`, `refresh()` and
+  `jobs.set_schedule()`, `overview()` work as before.
 - The profile is one page with a tab per topic (`<ui-tabs>`, the tab in the address, e.g. `/profile#channels`):
   «Accounts», «Channels», «Rules» and a tab per section the modules add (`PAGE_SECTIONS["profile"]`; `Section` takes
   an optional `label`, default the module's `LABEL`; `module.page_section_entries()`). Channels are added

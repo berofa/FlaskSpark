@@ -43,7 +43,7 @@ TABLES = ("core_settings", "core_role_area", "core_user_settings", "core_user_ro
           "core_accounts", "core_account_types", "core_shares", "core_share_members", "core_share_notices",
           "core_attachments", "core_events", "core_event_severities", "core_event_action_uses", "core_notify_channels",
           "core_notify_rules", "core_notify_sent", "core_notify_digest", "core_notify_keys", "core_event_action_runs",
-          "core_event_maintenance", "core_event_topology", "core_event_jobs")
+          "core_event_maintenance", "core_monitor_objects", "core_monitor_links")
 
 
 class StoredSetting(Model):
@@ -256,6 +256,7 @@ class EventRow(Model):
     verify_at: Mapped[float | None] = mapped_column(Float, nullable=True, index=True)
     verify_state: Mapped[str] = mapped_column(String(16), nullable=False, default="")
     maintenance_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    object_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)  # its monitored object
 
 
 class EventMaintenance(Model):
@@ -274,31 +275,37 @@ class EventMaintenance(Model):
     ended_by: Mapped[str] = mapped_column(String(64), nullable=False, default="")
 
 
-class EventTopology(Model):
-    """A dependency of the subjects of events (flaskspark.core.eventlog.topology): child depends on parent (a guest on
-    its node, a container on its server); origin: the provider that knows it."""
+class MonitorObject(Model):
+    """A monitored object (flaskspark.core.eventlog.objects): a host, a guest, a container, a website, a job, … Its key
+    is the normalized subject of its events; checks: {check type: {enabled, settings …}}; origin: the provider that
+    found it ("" by hand); adopted: kept for good (a provider no longer overwrites or forgets it); seen: when its
+    provider last named it."""
 
-    __tablename__ = "core_event_topology"
+    __tablename__ = "core_monitor_objects"
 
-    child: Mapped[str] = mapped_column(String(200), primary_key=True)
-    parent: Mapped[str] = mapped_column(String(200), primary_key=True)
-    origin: Mapped[str] = mapped_column(String(64), nullable=False, default="")
-    updated: Mapped[float] = mapped_column(Float, nullable=False, default=time.time)
-
-
-class EventJob(Model):
-    """A job whose runs are events (type job.run, flaskspark.core.eventlog.jobs): its schedule and how long a run may be
-    late before it counts as missing. A job without a row has no schedule (its runs are shown all the same)."""
-
-    __tablename__ = "core_event_jobs"
-
-    source: Mapped[str] = mapped_column(String(64), primary_key=True)
-    subject: Mapped[str] = mapped_column(String(200), primary_key=True)
-    schedule: Mapped[str] = mapped_column(String(200), nullable=False, default="")
-    grace_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    label: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(200), nullable=False, unique=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, default="", index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    checks: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    origin: Mapped[str] = mapped_column(String(64), nullable=False, default="", index=True)
+    adopted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    seen: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created: Mapped[float] = mapped_column(Float, nullable=False, default=time.time)
     updated: Mapped[float] = mapped_column(Float, nullable=False, default=time.time)
     updated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+
+
+class MonitorLink(Model):
+    """A dependency of monitored objects: the child depends on the parent (a guest on its node, a container on its
+    server); origin: the provider that knows it ("" by hand)."""
+
+    __tablename__ = "core_monitor_links"
+
+    child_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    parent_id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    origin: Mapped[str] = mapped_column(String(64), primary_key=True, default="")
 
 
 class EventSeverity(Model):

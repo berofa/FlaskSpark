@@ -1380,8 +1380,9 @@ class Notes(Module):
 - The default stays in `config.yaml`; a changed value is stored in the table `core_settings` and laid over `config.yaml` by `config.load()` in every process (seen within 5 seconds; `.defaults` is `config.yaml` alone). An emptied field takes the default again.
 - Every value is checked (kind, choices, bounds); one value that does not fit stores none.
 - Never a setting: secrets (they live in the environment) and the top-level keys `modules`, `theme` and `auth` (refused).
-- The page `/settings` (admins; «Settings» in the sidebar's footer) has the tabs «Access» (the role × area matrix) and «Users» (the users' roles) with sign-in, «Accounts» (the application's accounts, when a module names `APP_ACCOUNT_TYPES`), «Dashboards» (when a module declares [info screens](#info-screens)), a tab per module with its own sections (`SETTINGS`) and its settings (`CONFIG`) — a module that declares info screens has them in «Dashboards» instead, below the list —, «Events» and «Data»; `/settings#<module>` opens one.
+- The page `/settings` (admins; «Settings» in the sidebar's footer) has the tabs «Access» (the role × area matrix) and «Users» (the users' roles) with sign-in, «Accounts» (the application's accounts, when a module names `APP_ACCOUNT_TYPES`), «Dashboards» (when a module declares [info screens](#info-screens)), a tab per module with its own sections (`SETTINGS`) and its settings (`CONFIG`) — a module that declares info screens has them in «Dashboards» instead, below the list —, «Events», «Objects» and «Data»; `/settings#<module>` opens one.
 - «Events» (`/settings#events`, `POST /settings/events`) starts and ends [maintenances](#event-log), sets the severity per type of event (applies at once when chosen) and keeps the jobs: schedule, grace and label, edited in a dialog, removed, and set up before a job's first run. Pages of the application for everyone (event log, jobs) only show them.
+- «Objects» (`/settings#objects`, `POST /settings/objects`) keeps the [monitored objects](#event-log): a list with a filter (text, kind, state), a dialog per object (key, kind, name, dependencies, checks), sharing with roles, switching off and on, and adopting what a provider found.
 - «Dashboards» lists every info screen of the loaded modules (read only): title and description, the module that declares it, its area, its colour mode (`Screen.mode`, else «as in the app»), its daily reload (`Screen.reload_at`) and its address as a link opening it in a new tab; a screen no module adds a section to yet says so. `/settings#screens` opens it.
 - «Data» lists what is left over and no longer needed, if anything (`flaskspark.core.leftovers`):
   - modules no longer delivered (see [Migrations](#migrations)): their tables with their rows, their revision in `alembic_version` and FlaskSpark's record of them, removed together;
@@ -2141,10 +2142,25 @@ channels.register(channels.ChannelKind(
 `flaskspark.core.eventlog.incidents` (used by the Notifier; settings in `eventlog`: `collect_seconds` 120,
 `verify_delay` 60, `verify_every` 60, `verify_hours` 6):
 
-- **Topology** (`eventlog.topology`): the application registers providers `topology.register(name, fn)` with
-  `fn() -> {child: [parents]}` (e.g. hypervisor → guests, container host → containers) and a normalizer
-  `topology.register_normalizer(fn)` (e.g. `web1.example.internal:9100` → `web1`); the notifications service asks
-  them every 5 minutes and keeps the edges in `core_event_topology`. A failing provider keeps what it said last.
+- **Monitored objects** (`eventlog.objects`, `core_monitor_objects`, `core_monitor_links`): one directory of what is
+  watched — hosts, guests, containers, websites, pings, services, jobs (`objects.register_kind()` adds kinds) — with
+  a key (the normalized subject of its events), a name, the objects it depends on, its checks with their settings
+  (`{"ping": {"enabled": true, "target": "10.0.0.5"}}`, `objects.register_check()` adds kinds of checks) and whether
+  it is active. Admins keep it in «Settings › Objects» (`/settings#objects`, `POST /settings/objects`: `save_object`,
+  `set_active`, `adopt`, `delete_object`) with a filter, a dialog per object and sharing. Providers
+  `objects.register_provider(name, fn)` with `fn() -> [{key, kind, name, parents}]` find objects: they are «found»
+  until an admin adopts (or edits) them, the provider keeps their kind and name current, and they go after 14 days
+  nobody names them. Each event gets the object of its subject (`core_events.object_id`). **Visibility**: an object
+  an admin shares with a role (share type `monitor_object`, read is enough) shows its events to that role's users,
+  also outside their areas (`eventlog.query(areas=…, objects=objects.readable(user_id))`,
+  `subscriptions.visible(event, areas, objects)`; notifications alike); events without an object count by their
+  area as before. **Check systems** read their targets with `objects.targets(check)` in the format of Prometheus
+  `http_sd` (`[{targets, labels: {object, kind, name, parent}}]`); the core knows no check system.
+- **Topology** (`eventlog.topology`): the objects' dependencies. `topology.register(name, fn)` with
+  `fn() -> {child: [parents]}` (e.g. hypervisor → guests, container host → containers) is a provider of the
+  directory, and a normalizer `topology.register_normalizer(fn)` (e.g. `web1.example.internal:9100` → `web1`) makes
+  the keys; the notifications service asks every provider every 5 minutes. A failing provider keeps what it said
+  last. An object switched off is no dependency.
 - **Incidents**: a critical event goes out at once; later events of related subjects (ancestors or descendants)
   attach to it as sub-events without a message of their own. A warning or info of a subject the topology knows waits
   for the collection window and goes out as one message with an «Affected: N (…)» line; a critical event of the
@@ -2164,11 +2180,12 @@ channels.register(channels.ChannelKind(
   action settings into the NATS bucket `event_actions` (key per source, `_all` for rules without one; its user needs
   `$KV.event_actions.>` and the JetStream API), so a source that acts on its own (e.g. shuts a host down at night)
   decides like the application, also while the application is down (`flaskspark-event kv … --cache`).
-- **Jobs** (`eventlog.jobs`, `core_event_jobs`): scripts and timers report every run as an event of type `job.run`
+- **Jobs** (`eventlog.jobs`): scripts and timers report every run as an event of type `job.run`
   (subject = the job's name, `data` with `started` and `duration`; a failed run as a warning or critical with a key,
   e.g. `flaskspark-event run`). `jobs.overview()` lists every job with its last run, last good run, runs, failures
-  and durations of the last 30 days; `jobs.runs(source, subject)` its runs. An admin sets a schedule per job
-  (`jobs.set_schedule(source, subject, schedule, grace_minutes, label, by)`; `every 5m`, `every 2h`, `03:20`,
+  and durations of the last 30 days; `jobs.runs(source, subject)` its runs. An admin sets a schedule per job, the
+  check `schedule` of its object (kind `job`, label = the object's name;
+  `jobs.set_schedule(source, subject, schedule, grace_minutes, label, by)`; `every 5m`, `every 2h`, `03:20`,
   `03:20, 15:20`, `mon-fri 08:00`); the notifications service checks every minute and reports a missing run as a
   warning `job.missed` (source `jobs`), resolved by the next run. Grace: default one interval, for daily times 60
   minutes; the run's event comes at its end, so the grace covers its duration. Command line `<app> jobs list | set

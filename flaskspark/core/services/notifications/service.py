@@ -135,7 +135,7 @@ class NotificationsService(AsyncService):
             await asyncio.sleep(every)
 
     async def topology_rounds(self, every: float = topology.REFRESH_EVERY) -> None:
-        """Ask the topology providers, every `every` seconds."""
+        """Ask the providers of the monitored objects (objects.py, topology.py), every `every` seconds."""
         while True:
             if topology.providers():
                 try:

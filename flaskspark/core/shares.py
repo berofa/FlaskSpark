@@ -90,6 +90,10 @@ class Shareable(ABC):
     def name_of(self, s, object_id: int) -> str:
         """Its name for the user (notices, invitations)."""
 
+    def may_share(self, s, object_id: int, user_id: int) -> bool:
+        """May the user change the item's shares? The owner (default); e.g. the admins for the application's items."""
+        return self.owner_of(s, object_id) == user_id
+
     def eligible(self, s, user_id: int) -> bool:
         """May the user be invited at all (beyond their role)? E.g. needs an account of a type."""
         return True
@@ -181,6 +185,13 @@ def _role_of(s, user_id: int) -> int | None:
         if not _signin_tables(s):
             return None
         return s.execute(db.select(USERS.c.role_id).where(USERS.c.id == user_id)).scalar()
+
+
+def is_admin(s, user_id: int) -> bool:
+    """The user's role (or admin flag) may use everything (for a Shareable whose items admins share)."""
+    from .eventlog.subscriptions import user_areas
+
+    return user_areas(user_id) is None
 
 
 def _area_allowed(s, area: str) -> set[int] | None:
@@ -371,7 +382,7 @@ def invitations(user_id: int, object_type: str, session=None) -> list[dict]:
 
 
 def _owned(s, kind: Shareable, object_id: int, owner_id: int) -> None:
-    if kind.owner_of(s, object_id) != owner_id:
+    if not kind.may_share(s, object_id, owner_id):
         raise ShareError(N_("Only the owner can share this."))
 
 

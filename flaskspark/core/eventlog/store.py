@@ -95,6 +95,7 @@ def report(event: Event, resolved: bool = False, cfg=None, url: str | None = Non
     EventRow = _model()
     now = event.ts
     severity = severity_for(event.source, event.type, event.severity, url)
+    object_id = _object_of(event.subject, url)
     with _session(url) as s:
         row = None
         if event.key:
@@ -110,6 +111,8 @@ def report(event: Event, resolved: bool = False, cfg=None, url: str | None = Non
             row.last_ts = now
             row.title, row.summary, row.params = event.title, event.summary, event.params
             row.details, row.links, row.subject = event.details, event.links, event.subject or row.subject
+            if event.subject:
+                row.object_id = object_id
             row.actions = [a.__dict__ for a in event.actions]
             row.data = {**row.data, **event.data}
             if resolved:
@@ -123,7 +126,8 @@ def report(event: Event, resolved: bool = False, cfg=None, url: str | None = Non
                            status=status, title=event.title, summary=event.summary, params=event.params,
                            details=event.details, links=event.links,
                            actions=[a.__dict__ for a in event.actions], data=event.data, area=event.area,
-                           user_id=event.user_id, parent_id=event.parent_id, resolved_ts=now if status == RESOLVED else None)
+                           user_id=event.user_id, parent_id=event.parent_id, object_id=object_id,
+                           resolved_ts=now if status == RESOLVED else None)
             s.add(row)
             s.flush()
             stored, created, escalated = to_event(row), True, False
@@ -189,6 +193,24 @@ def get(event_id: str, url: str | None = None) -> Event | None:
         return to_event(row) if row else None
 
 
+def _object_of(subject: str | None, url: str | None = None) -> int | None:
+    from . import objects
+
+    try:
+        return objects.id_for(subject, url)
+    except Exception as exc:  # noqa: BLE001 - the event counts more than its object
+        log.warning("eventlog: the object of %r not found: %s", subject, exc)
+        return None
+
+
+def _visible(EventRow, areas: list[str | None], objects: set[int] | None):
+    """In one of these areas, or (objects) of one of these monitored objects."""
+    cond = _in_areas(EventRow, areas)
+    if objects:
+        cond = db.or_(cond, EventRow.object_id.in_(sorted(objects)))
+    return cond
+
+
 def _of_user(EventRow, user_id: int | None):
     """The condition «belongs to this user» (None: to no single user)."""
     return EventRow.user_id.is_(None) if user_id is None else EventRow.user_id == user_id
@@ -212,9 +234,10 @@ def query(*, source: str | None = None, type_: str | None = None, subject: str |
           severities: tuple[str, ...] | None = None, status: tuple[str, ...] | None = None,
           areas: list[str | None] | None = None, since: float | None = None, until: float | None = None,
           parent_id: str | None = None, top_level: bool = False, user_id: int | None = None,
-          for_user: int | None = None, limit: int = 100, offset: int = 0, url: str | None = None) -> list[Event]:
+          for_user: int | None = None, objects: set[int] | None = None, limit: int = 100, offset: int = 0,
+          url: str | None = None) -> list[Event]:
     """Events, newest first. subject: its subject contains this (any case); areas: only these (None in it: the events
-    without an area); top_level: no events that belong to an incident; user_id: only the events of this one user;
+    without an area; objects: or of one of these monitored objects, objects.readable()); top_level: no events that belong to an incident; user_id: only the events of this one user;
     for_user: what this user may see as far as the user of an event goes (the events of no single user and their own,
     never another user's; together with areas for a page; admins on a page: leave it out); offset: skip that many
     (pages)."""
@@ -235,7 +258,7 @@ def query(*, source: str | None = None, type_: str | None = None, subject: str |
     if status:
         q = q.where(EventRow.status.in_(status))
     if areas is not None:
-        q = q.where(_in_areas(EventRow, areas))
+        q = q.where(_visible(EventRow, areas, objects))
     if since is not None:
         q = q.where(EventRow.last_ts >= since)
     if until is not None:
@@ -248,14 +271,14 @@ def query(*, source: str | None = None, type_: str | None = None, subject: str |
         return [to_event(r) for r in s.scalars(q.order_by(db.desc(EventRow.ts)).offset(offset).limit(limit))]
 
 
-def kinds(areas: list[str | None] | None = None, for_user: int | None = None,
+def kinds(areas: list[str | None] | None = None, for_user: int | None = None, objects: set[int] | None = None,
           url: str | None = None) -> list[tuple[str, str]]:
     """The (source, type) pairs in the log (of these areas and for this user, as in query()), sorted: for filters and
     severities."""
     EventRow = _model()
     q = db.select(EventRow.source, EventRow.type).distinct()
     if areas is not None:
-        q = q.where(_in_areas(EventRow, areas))
+        q = q.where(_visible(EventRow, areas, objects))
     if for_user is not None:
         q = q.where(_for_user(EventRow, for_user))
     with _session(url) as s:

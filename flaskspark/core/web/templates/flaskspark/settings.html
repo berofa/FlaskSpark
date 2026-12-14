@@ -195,6 +195,9 @@
       <ui-tab-panel heading="{{ _('Events') }}" name="events">
         {% include "flaskspark/settings-events.html" %}
       </ui-tab-panel>
+      <ui-tab-panel heading="{{ _('Objects') }}" name="objects">
+        {% include "flaskspark/settings-objects.html" %}
+      </ui-tab-panel>
       <ui-tab-panel heading="{{ _('Data') }}" name="data">
         <div data-leftovers-url="{{ url_for('core_settings_data') }}">
           <p class="small fg-3 mb-3">{{ _("What modules the application no longer delivers left behind, and settings nothing uses any more. FlaskSpark never removes them by itself; whatever is removed here is first backed up.") }}</p>

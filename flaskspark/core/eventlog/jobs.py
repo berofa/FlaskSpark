@@ -1,7 +1,8 @@
 """Jobs (flaskspark.core.eventlog): scripts and timers that report every run as an event of type RUN_TYPE ("job.run",
 subject = the job's name, data {"started": <epoch>, "duration": <seconds>}; a failed run as a warning or critical).
-A job is a source and a subject; it is known as soon as it reported a run. Its schedule (set by an admin, table
-core_event_jobs) tells when a run is due: a run that does not come within the grace time is reported as an event
+A job is a source and a subject; it is known as soon as it reported a run. Its schedule (set by an admin: the check
+"schedule" of its monitored object, objects.py, an object of the kind "job" unless its subject is another object)
+tells when a run is due: a run that does not come within the grace time is reported as an event
 MISSED_TYPE ("job.missed", warning, a problem with a key) and resolved by the next run.
 
     from flaskspark.core.eventlog import jobs
@@ -208,16 +209,25 @@ def runs(source: str, subject: str, since: float | None = None, limit: int = 200
         return [_run(r) for r in s.scalars(q)]
 
 
-def _settings(url: str | None = None) -> dict[tuple[str, str], object]:
-    from ..models import EventJob
+def _settings(url: str | None = None) -> dict[tuple[str, str], dict]:
+    """(source, object key) -> {schedule, grace_minutes, label, updated} of the objects with a schedule."""
+    from . import objects
 
+    out = {}
     try:
-        with _session(url) as s:
-            return {(r.source, r.subject): {"schedule": r.schedule, "grace_minutes": r.grace_minutes, "label": r.label,
-                                            "updated": r.updated} for r in s.scalars(db.select(EventJob))}
+        found = objects.all(url=url)
     except Exception as exc:  # noqa: BLE001 - the table before the migration: no schedules
         log.debug("jobs not readable: %s", exc)
         return {}
+    for obj in found:
+        check = obj.checks.get(objects.SCHEDULE)
+        if not check or not obj.active:
+            continue
+        out[(str(check.get("source") or ""), obj.key)] = {
+            "schedule": str(check.get("schedule") or "") if check.get("enabled", True) else "",
+            "grace_minutes": check.get("grace_minutes"), "label": obj.name if obj.name != obj.key else "",
+            "updated": check.get("since")}
+    return out
 
 
 def overview(now: float | None = None, url: str | None = None, with_history: bool = False) -> list[Job]:
@@ -243,7 +253,11 @@ def overview(now: float | None = None, url: str | None = None, with_history: boo
             lasts[(source, subject)] = _run(row) if row is not None else None
     for key, last in lasts.items():
         found[key] = Job(source=key[0], subject=key[1], last=last, area=last.area if last else None)
+    from .topology import normalize
+
+    by_key = {(source, normalize(subject)): (source, subject) for source, subject in found}
     for key, conf in _settings(url).items():
+        key = by_key.get(key, key)
         job = found.setdefault(key, Job(source=key[0], subject=key[1]))
         job.schedule, job.grace_minutes = conf["schedule"], conf["grace_minutes"]
         job.label, job.configured = conf["label"], conf["updated"]
@@ -294,8 +308,10 @@ def is_missing(job: Job, now: float) -> tuple[bool, float | None]:
 
 def set_schedule(source: str, subject: str, schedule: str = "", grace_minutes: int | None = None, label: str = "",
                  by: str = "", now: float | None = None, url: str | None = None) -> None:
-    """Set (or clear: all empty) a job's schedule, grace and label. Raises ScheduleError."""
-    from ..models import EventJob
+    """Set (or clear: all empty) a job's schedule, grace and label: the check "schedule" of the object of its subject
+    (a new object of the kind "job" if there is none; cleared, a job's object by hand without other checks goes).
+    Raises ScheduleError."""
+    from . import objects
 
     parsed = parse(schedule)
     if grace_minutes is not None:
@@ -303,20 +319,30 @@ def set_schedule(source: str, subject: str, schedule: str = "", grace_minutes: i
         if not 0 <= grace_minutes <= 7 * 24 * 60:
             raise ScheduleError("grace: 0 to 10080 minutes")
     text = parsed.text() if parsed else ""
-    with _session(url) as s:
-        row = s.get(EventJob, (source, subject))
-        if not text and grace_minutes is None and not label.strip():
-            if row is not None:
-                s.delete(row)
+    label = label.strip()[:200]
+    obj = objects.by_key(subject, url)
+    if not text and grace_minutes is None and not label:
+        if obj is None or objects.SCHEDULE not in obj.checks:
             return
-        if row is None:
-            row = EventJob(source=source, subject=subject)
-            s.add(row)
-        changed = row.schedule != text
-        row.schedule, row.grace_minutes, row.label = text, grace_minutes, label.strip()[:200]
-        if changed or row.updated is None:
-            row.updated = now or time.time()
-        row.updated_by = str(by or "")[:64]
+        checks = {k: v for k, v in obj.checks.items() if k != objects.SCHEDULE}
+        if obj.kind == "job" and not obj.origin and not checks:
+            objects.delete(obj.id, url)
+        else:
+            objects.set_checks(obj.id, checks, by, url)
+        return
+    before = (obj.checks.get(objects.SCHEDULE) or {}) if obj else {}
+    since = before.get("since") if before.get("schedule") == text and before.get("since") else (now or time.time())
+    check = {"enabled": True, "source": source, "schedule": text, "grace_minutes": grace_minutes, "since": since}
+    if obj is None:
+        try:
+            objects.save({"key": subject, "kind": "job", "name": label, "checks": {objects.SCHEDULE: check}}, by=by,
+                         url=url)
+        except objects.ObjectError as exc:
+            raise ScheduleError(str(exc)) from exc
+        return
+    name = label or (obj.key if obj.kind == "job" else obj.name)
+    objects.save({"key": obj.key, "kind": obj.kind, "name": name, "checks": {**obj.checks, objects.SCHEDULE: check}},
+                 object_id=obj.id, by=by, url=url)
 
 
 def missed_key(source: str, subject: str) -> str:

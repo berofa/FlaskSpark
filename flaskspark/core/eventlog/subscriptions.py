@@ -20,7 +20,8 @@ Without a rule a user gets nothing; the events stay in the event log either way.
   once per event, only for an action the source allows to run without a person (Action.auto); outside the action's
   window or not allowed: a button), "off" (neither). A button's window: outside it there is no button.
 - Who may get an event: only users who may see it, i.e. whose role may use its area (admins: everything; an event
-  without an area: admins only), read outside a request too (user_areas()). An event of one user (user_id) goes to
+  without an area: admins only), or whose role the event's monitored object is shared with (objects.py), read outside
+  a request too (user_areas()). An event of one user (user_id) goes to
   that user only (still by their rules and areas), never to anyone else, admins included.
 - Sent (core_notify_sent): what went to whom, for the throttle and so «resolved» goes only to users who got the
   problem. Rows older than SENT_DAYS go.
@@ -594,11 +595,27 @@ def user_areas(user_id: int, cfg=None, url: str | None = None) -> frozenset[str]
     return frozenset(k for k, a in known.items() if cells.get(k, role.name in a.defaults))
 
 
-def visible(event: Event, allowed: frozenset[str] | None) -> bool:
-    """May a user with these areas (user_areas()) see the event? Without an area: admins only."""
+def visible(event: Event, allowed: frozenset[str] | None, objects: set[int] | None = None) -> bool:
+    """May a user with these areas (user_areas()) see the event? Without an area: admins only; objects (the monitored
+    objects shared with the user's role, objects.readable()): an event of one of them too."""
     if allowed is None:
         return True
+    if objects and event.object_id is not None and event.object_id in objects:
+        return True
     return event.area is not None and event.area in allowed
+
+
+def _readable(user_id: int, allowed, cfg=None, url: str | None = None) -> set[int] | None:
+    """The monitored objects shared with the user (only asked when the event's object could matter)."""
+    if allowed is None:
+        return None
+    from . import objects
+
+    try:
+        return objects.readable(user_id, cfg, url)
+    except Exception as exc:  # noqa: BLE001 - the areas still count
+        log.warning("subscriptions: the objects of user %s not readable: %s", user_id, exc)
+        return set()
 
 
 # --- sent: throttle and «resolved» -----------------------------------------------------------------------------------
@@ -694,7 +711,8 @@ def plan(event: Event, resolved: bool = False, now: float | None = None, cfg=Non
             rule = match(event, rules)
             if rule is None or not rule.channels:
                 continue
-            if not visible(event, user_areas(user_id, cfg, url)):
+            allowed = user_areas(user_id, cfg, url)
+            if not visible(event, allowed, _readable(user_id, allowed, cfg, url)):
                 continue
             if resolved:
                 if not rule.resolved or not _got_problem(s, user_id, event.id):
