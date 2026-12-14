@@ -1,7 +1,8 @@
 """«Profile › Notifications»: the signed-in user's own notification channels and rules for the event log
 (flaskspark.core.eventlog.subscriptions). Only with sign-in (404 otherwise, like the profile without one).
 
-GET  /profile/notifications     the page (server-rendered; its forms post JSON, <form data-fetch>, flaskspark/forms.js)
+GET  /profile/notifications     a redirect to the profile's tab «Channels» (#8: channels and rules are tabs of
+                                the profile, page_context(); their forms post JSON here, <form data-fetch>)
 POST /profile/notifications     {action, …} -> {message} or {error} (400; 404 for a channel or rule that is not the
                                 user's):
     add_channel {kind, name, <the kind's fields>}       update_channel {id, name, enabled, <fields>} (empty secret:
@@ -21,7 +22,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from flask import abort, jsonify, render_template, request, send_file
+from flask import abort, jsonify, redirect, request, send_file, url_for
 from flask_babel import gettext
 from flaskspark.views.flaskspark_method_view import FlaskSparkMethodView
 
@@ -107,39 +108,44 @@ def _split_kind(value) -> tuple[str | None, str | None]:
     return source.strip() or None, type_.strip() or None
 
 
+def page_context(cfg=None) -> dict:
+    """What the tabs «Channels» and «Rules» of the profile show (flaskspark/profile.html): the signed-in user's
+    channels, the kinds to add, the base rules, the exceptions and what their forms offer."""
+    cfg = cfg or config.load()
+    uid = user_id()
+    kinds = channel_kinds.available(cfg)
+    mine = [_channel_data(c, kinds) for c in subscriptions.channels_of(uid)]
+    rules = subscriptions.rules_of(uid)
+    base = {severity: next((r for r in rules if r.is_base and r.severity == severity), None)
+            for severity in subscriptions.BASE_SEVERITIES}
+    exceptions = [r for r in rules if not r.is_base]
+    areas = subscriptions.user_areas(uid, cfg)
+    found = eventlog.kinds(None if areas is None else list(areas))
+    options = []
+    for source in sorted({source for source, _type in found}):
+        options.append((f"{source}|", gettext("%(source)s (every type)", source=source)))
+        options += [(f"{s}|{t}", f"{s} · {t}") for s, t in found if s == source]
+    names = {c["id"]: c["name"] for c in mine}
+    providers = [(p.key, p.label, p.choices(cfg)) for p in condition_providers.providers().values()]
+    return {"channels": mine, "kinds": kinds, "base": base, "exceptions": exceptions, "kind_options": options,
+            "severity_labels": SEVERITY_LABELS, "day_labels": DAY_LABELS, "cfg": cfg, "providers": providers,
+            "known_actions": event_actions.registered(), "mode_labels": MODE_LABELS,
+            "webpush_key": _webpush_key(kinds),
+            "service_worker": (cfg.section("notifications") or {}).get("service_worker") or webpush.SERVICE_WORKER,
+            "condition_label": condition_providers.label_of,
+            "channel_names": lambda rule: [names[c] for c in rule.channels if c in names]}
+
+
 class NotificationsPageView(FlaskSparkMethodView):
     url = "/profile/notifications"
     endpoint = "core_profile_notifications"
     area = OPEN
 
     def get(self):
+        """The channels and rules are tabs of the profile now (#8): the old address leads there."""
         if not available():
             abort(404)
-        cfg = config.load()
-        uid = user_id()
-        kinds = channel_kinds.available(cfg)
-        mine = [_channel_data(c, kinds) for c in subscriptions.channels_of(uid)]
-        rules = subscriptions.rules_of(uid)
-        base = {severity: next((r for r in rules if r.is_base and r.severity == severity), None)
-                for severity in subscriptions.BASE_SEVERITIES}
-        exceptions = [r for r in rules if not r.is_base]
-        areas = subscriptions.user_areas(uid, cfg)
-        found = eventlog.kinds(None if areas is None else list(areas))
-        options = []
-        for source in sorted({source for source, _type in found}):
-            options.append((f"{source}|", gettext("%(source)s (every type)", source=source)))
-            options += [(f"{s}|{t}", f"{s} · {t}") for s, t in found if s == source]
-        names = {c["id"]: c["name"] for c in mine}
-        providers = [(p.key, p.label, p.choices(cfg)) for p in condition_providers.providers().values()]
-        return render_template("flaskspark/notifications.html", channels=mine, kinds=kinds, base=base,
-                               exceptions=exceptions, kind_options=options, severity_labels=SEVERITY_LABELS,
-                               day_labels=DAY_LABELS, cfg=cfg, providers=providers,
-                               known_actions=event_actions.registered(), mode_labels=MODE_LABELS,
-                               webpush_key=_webpush_key(kinds),
-                               service_worker=(cfg.section("notifications") or {}).get("service_worker") or
-                               webpush.SERVICE_WORKER,
-                               condition_label=condition_providers.label_of,
-                               channel_names=lambda rule: [names[c] for c in rule.channels if c in names])
+        return redirect(url_for("core_profile") + "#channels")
 
     def post(self):
         if not available():

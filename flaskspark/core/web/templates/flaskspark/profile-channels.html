@@ -1,0 +1,106 @@
+{#- The profile's tab «Channels» (flaskspark/profile.html, context: flaskspark.core.web.views.notifications.page_context):
+    the user's own channels; adding and editing in a dialog. Every form posts JSON with an «action» to notify_url
+    (<form data-fetch>, flaskspark/forms.js; in a dialog it closes after success) and the page refreshes. A kind with an
+    add_template brings its own part for adding a channel (browser push: flaskspark/notify-webpush.html). -#}
+{% from "flaskspark/icons.html" import icon %}
+
+{%- macro channel_fields(fields, settings, secret_field="", has_secret=False, adding=False) -%}
+  <div class="app-grid-2">
+    {% for f in fields %}
+      {% if f.kind == "select" %}
+        <ui-select name="{{ f.key }}" label="{{ _(f.label) }}" value="{{ settings.get(f.key, '') }}"{% if f.help %} help="{{ _(f.help) }}"{% endif %}{% if adding and f.required %} required{% endif %}>
+          {% if not f.required %}<option value=""></option>{% endif %}
+          {% for value, text in f.choices(cfg) %}<option value="{{ value }}"{% if value == settings.get(f.key) %} selected{% endif %}>{{ _(text) }}</option>{% endfor %}
+        </ui-select>
+      {% elif not adding and f.key == secret_field %}
+        <ui-input name="{{ f.key }}" type="password" label="{{ _(f.label) }}" value=""
+                  help="{{ _('Stored; empty keeps it.') if has_secret else '' }}"></ui-input>
+      {% else %}
+        <ui-input name="{{ f.key }}" type="{{ f.kind if f.kind in ('url', 'email', 'password') else 'text' }}" label="{{ _(f.label) }}"
+                  value="{{ settings.get(f.key, '') }}" placeholder="{{ f.placeholder }}"{% if f.help %} help="{{ _(f.help) }}"{% endif %}{% if f.required %} required{% endif %}></ui-input>
+      {% endif %}
+    {% endfor %}
+  </div>
+{%- endmacro -%}
+
+<div class="app-stack" data-notifications>
+  <ui-card class="d-block" heading="{{ _('Your channels') }}" icon="broadcast">
+    <p class="small fg-3">{{ _("Where your notifications go. Which events go to which channel, the tab «Rules» decides.") }}</p>
+    {% if channels %}
+      <ui-table size="sm" valign="middle" responsive><table class="mb-0">
+        <thead><tr><th>{{ _("Name") }}</th><th>{{ _("Kind") }}</th><th>{{ _("Last test") }}</th><th></th></tr></thead>
+        <tbody>
+          {% for c in channels %}
+            <tr data-channel="{{ c.id }}" data-channel-kind="{{ c.kind }}"{% if c.endpoint %} data-channel-endpoint="{{ c.endpoint }}"{% endif %}>
+              <td>{{ c.name }}{% if not c.enabled %} <ui-badge variant="secondary">{{ _("switched off") }}</ui-badge>{% endif %}
+                {% if c.endpoint %} <ui-badge variant="info" data-this-device hidden>{{ _("this device") }}</ui-badge>{% endif %}
+                {% if not c.available %} <ui-badge variant="warning">{{ _("not available") }}</ui-badge>{% endif %}</td>
+              <td>{{ icon(c.icon) }} {{ c.label }}</td>
+              <td>
+                {% if c.tested and not c.test_error %}<ui-badge variant="success">{{ _("works") }}</ui-badge>
+                {% elif c.test_error %}<ui-badge variant="danger" title="{{ c.test_error }}">{{ _("failed") }}</ui-badge> <small class="fg-3">{{ c.test_error }}</small>
+                {% else %}<span class="fg-3">{{ _("not tested") }}</span>{% endif %}
+              </td>
+              <td class="text-end text-nowrap">
+                <form action="{{ notify_url }}" data-fetch class="d-inline">
+                  <input type="hidden" name="action" value="test_channel"><input type="hidden" name="id" value="{{ c.id }}">
+                  <ui-button type="submit" size="sm" variant="secondary" outline>{{ _("Send test") }}</ui-button>
+                </form>
+                <ui-button size="sm" variant="secondary" outline data-bs-toggle="dialog" data-bs-target="#channel-edit-{{ c.id }}"
+                           title="{{ _('Edit') }}" label="{{ _('Edit') }}" data-channel-edit="{{ c.id }}">{{ icon("pencil") }}</ui-button>
+                <form action="{{ notify_url }}" data-fetch class="d-inline" data-confirm="{{ _('Remove the channel %(name)s?', name=c.name) }}">
+                  <input type="hidden" name="action" value="delete_channel"><input type="hidden" name="id" value="{{ c.id }}">
+                  <ui-button type="submit" size="sm" variant="danger" outline title="{{ _('Remove') }}" label="{{ _('Remove') }}">{{ icon("trash") }}</ui-button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table></ui-table>
+    {% else %}
+      <p class="fg-3">{{ _("You have no channel yet.") }}</p>
+    {% endif %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-3" data-add-channel>
+      <span class="small fw-semibold">{{ _("Add a channel") }}:</span>
+      {% for key, kind in kinds.items() %}
+        <ui-button size="sm" variant="secondary" outline data-bs-toggle="dialog" data-bs-target="#channel-add-{{ key }}"
+                   data-add-kind="{{ key }}">{{ icon(kind.icon) }} {{ _(kind.label) }}</ui-button>
+      {% endfor %}
+    </div>
+  </ui-card>
+</div>
+
+{% for c in channels %}
+  <ui-dialog id="channel-edit-{{ c.id }}" heading="{{ _('Edit the channel %(name)s', name=c.name) }}">
+    <form action="{{ notify_url }}" data-fetch novalidate id="channel-edit-form-{{ c.id }}" class="app-stack">
+      <input type="hidden" name="action" value="update_channel"><input type="hidden" name="id" value="{{ c.id }}">
+      <ui-input name="name" label="{{ _('Name') }}" value="{{ c.name }}" maxlength="100"></ui-input>
+      {{ channel_fields(c.fields, c.settings, c.secret_field, c.has_secret) }}
+      <ui-check switch data-bool name="enabled" label="{{ _('Channel switched on') }}"{% if c.enabled %} checked{% endif %}></ui-check>
+    </form>
+    <div slot="footer" class="d-flex gap-2">
+      <ui-button size="sm" variant="secondary" outline data-bs-dismiss="dialog">{{ _("Cancel") }}</ui-button>
+      <ui-button size="sm" variant="primary" type="submit" form="channel-edit-form-{{ c.id }}">{{ _("Save") }}</ui-button>
+    </div>
+  </ui-dialog>
+{% endfor %}
+{% for key, kind in kinds.items() %}
+  <ui-dialog id="channel-add-{{ key }}" heading="{{ _('Add a channel') }}: {{ _(kind.label) }}">
+    {% if kind.add_template %}
+      {% include kind.add_template %}
+      <div slot="footer" class="d-flex gap-2">
+        <ui-button size="sm" variant="secondary" outline data-bs-dismiss="dialog">{{ _("Close") }}</ui-button>
+      </div>
+    {% else %}
+      <form action="{{ notify_url }}" data-fetch data-reset novalidate id="channel-add-form-{{ key }}" class="app-stack">
+        <input type="hidden" name="action" value="add_channel"><input type="hidden" name="kind" value="{{ key }}">
+        <ui-input name="name" label="{{ _('Name') }}" placeholder="{{ _(kind.label) }}" maxlength="100"></ui-input>
+        {{ channel_fields(kind.form_fields(), {}, adding=True) }}
+      </form>
+      <div slot="footer" class="d-flex gap-2">
+        <ui-button size="sm" variant="secondary" outline data-bs-dismiss="dialog">{{ _("Cancel") }}</ui-button>
+        <ui-button size="sm" variant="primary" type="submit" form="channel-add-form-{{ key }}">{{ _("Add") }}</ui-button>
+      </div>
+    {% endif %}
+  </ui-dialog>
+{% endfor %}

@@ -120,17 +120,37 @@ class Tile:
 class Section:
     """A template a module adds to a page (Module.PAGE_SECTIONS) at a position of its own, e.g. between two sections
     of another module. A plain template name has its module's POSITION; equal positions keep the order of the
-    modules."""
+    modules. label: the tab of a page that shows each section as a tab (the profile); empty: the module's LABEL."""
 
     template: str
-    position: int
+    position: int = 100
+    label: str = ""
+
+
+@dataclass(frozen=True)
+class PageSection:
+    """A section of a page as the page shows it: the template, the module that adds it (its NAME) and the label of its
+    tab (Section.label, else the module's LABEL)."""
+
+    template: str
+    module: str
+    label: str
+
+
+def page_section_entries(manifests, page: str) -> list[PageSection]:
+    """The sections the modules add to `page` (Module.PAGE_SECTIONS), in the order of their positions (Section)."""
+    entries = []
+    for module in manifests:
+        for entry in module.PAGE_SECTIONS.get(page, ()):
+            section = entry if isinstance(entry, Section) else Section(entry, module.POSITION)
+            entries.append((section.position, PageSection(section.template, getattr(module, "NAME", ""),
+                                                          section.label or getattr(module, "LABEL", ""))))
+    return [entry for _, entry in sorted(entries, key=lambda entry: entry[0])]
 
 
 def page_sections(manifests, page: str) -> list[str]:
     """The templates the modules add to `page` (Module.PAGE_SECTIONS), in the order of their positions (Section)."""
-    entries = [(entry.position, entry.template) if isinstance(entry, Section) else (module.POSITION, entry)
-               for module in manifests for entry in module.PAGE_SECTIONS.get(page, ())]
-    return [template for _, template in sorted(entries, key=lambda entry: entry[0])]
+    return [entry.template for entry in page_section_entries(manifests, page)]
 
 
 @dataclass(frozen=True)

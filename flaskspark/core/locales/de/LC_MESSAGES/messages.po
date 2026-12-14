@@ -847,8 +847,8 @@ msgstr "Noch kein Konto verbunden."
 msgid "No channel chosen: these events are not sent at all."
 msgstr "Kein Kanal gewählt: Diese Ereignisse werden gar nicht gesendet."
 
-msgid "No channel yet: add one above."
-msgstr "Noch kein Kanal: Füge oben einen hinzu."
+msgid "No channel yet: add one in the tab «Channels»."
+msgstr "Noch kein Kanal: Füge einen im Reiter «Kanäle» hinzu."
 
 msgid "No condition"
 msgstr "Keine Bedingung"
@@ -2049,3 +2049,12 @@ msgstr "Alle Herzschläge sind zurück (still seit %(since)s)."
 
 msgid "Sent by the watch off site."
 msgstr "Gesendet vom Wächter ausser Haus."
+
+msgid "Edit the channel %(name)s"
+msgstr "Kanal %(name)s bearbeiten"
+
+msgid "Rules"
+msgstr "Regeln"
+
+msgid "Where your notifications go. Which events go to which channel, the tab «Rules» decides."
+msgstr "Wohin deine Benachrichtigungen gehen. Welche Ereignisse an welchen Kanal gehen, bestimmt der Reiter «Regeln»."

@@ -33,7 +33,7 @@
 /* Beside the panes: vertical pills or a list group. */
 .ui-tabs-side {
   display: grid;
-  grid-template-columns: minmax(10rem, 1fr) 2fr;
+  grid-template-columns: var(--ui-tabs-side-columns, minmax(10rem, 1fr) 2fr);
   gap: 1rem;
   align-items: start;
 }

@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- The profile is one page with a tab per topic (`<ui-tabs>`, the tab in the address, e.g. `/profile#channels`):
+  «Accounts», «Channels», «Rules» and a tab per section the modules add (`PAGE_SECTIONS["profile"]`; `Section` takes
+  an optional `label`, default the module's `LABEL`; `module.page_section_entries()`). Channels are added
+  and edited in a dialog. `/profile/notifications` leads to the tab «Channels»; its POST API is unchanged.
+
 ## [1.5.0] - 2026-12-13
 
 ### Added

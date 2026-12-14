@@ -835,7 +835,7 @@ msgstr ""
 msgid "No channel chosen: these events are not sent at all."
 msgstr ""
 
-msgid "No channel yet: add one above."
+msgid "No channel yet: add one in the tab «Channels»."
 msgstr ""
 
 msgid "No condition"
@@ -1982,4 +1982,13 @@ msgid "Maintenance of %(subject)s: %(minutes)s min"
 msgstr ""
 
 msgid "Maintenance of %(subject)s ended"
+msgstr ""
+
+msgid "Edit the channel %(name)s"
+msgstr ""
+
+msgid "Rules"
+msgstr ""
+
+msgid "Where your notifications go. Which events go to which channel, the tab «Rules» decides."
 msgstr ""

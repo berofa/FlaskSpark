@@ -1,5 +1,7 @@
-"""The profile of the signed-in user: the sections the modules add (Module.PAGE_SECTIONS["profile"], of the modules the visitor may use), a link to
-«Notifications» (flaskspark.core.web.views.notifications) and «Accounts» (flaskspark.core.accounts). With sign-in
+"""The profile of the signed-in user: one page with a tab per topic (#8, <ui-tabs>, the tab in the address, e.g.
+/profile#channels): «Accounts» (flaskspark.core.accounts), «Channels» and «Rules» (the notifications of the event log,
+flaskspark.core.web.views.notifications, their forms post to /profile/notifications) and a tab per section the modules
+add (Module.PAGE_SECTIONS["profile"], of the modules the visitor may use). With sign-in
 (RoleAccess) it always exists; without one (auth: none) only with a module's section, else it answers 404. The
 accounts' API answers 404 whenever no type is offered. A type is offered to users
 who may use one of the modules that name it (one of its areas, or it has none).
@@ -21,13 +23,13 @@ The same API serves the application's accounts (Module.APP_ACCOUNT_TYPES) to the
 
 from __future__ import annotations
 
-from flask import abort, jsonify, render_template, request
+from flask import abort, jsonify, render_template, request, url_for
 from flask_babel import gettext
 from flaskspark.views.flaskspark_method_view import FlaskSparkMethodView
 
 from flaskspark.core import accounts, config, db, shares
 from flaskspark.core.accounts import store
-from flaskspark.core.module import N_, page_sections
+from flaskspark.core.module import N_, page_section_entries
 from flaskspark.core.secrets import SecretKeyError
 from flaskspark.core.web import OPEN, can, get_access, user_id
 
@@ -70,11 +72,16 @@ def offered(cfg=None) -> dict[str, list]:
     return out
 
 
-def sections(cfg=None) -> list[str]:
-    """The templates the modules the visitor may use add to the profile (PAGE_SECTIONS["profile"])."""
+def section_entries(cfg=None) -> list:
+    """The sections the modules the visitor may use add to the profile (PAGE_SECTIONS["profile"]): each a tab."""
     from flaskspark.core import modules
 
-    return page_sections([m for m in modules.load(cfg or config.load()) if _usable(m)], "profile")
+    return page_section_entries([m for m in modules.load(cfg or config.load()) if _usable(m)], "profile")
+
+
+def sections(cfg=None) -> list[str]:
+    """The templates the modules the visitor may use add to the profile (PAGE_SECTIONS["profile"])."""
+    return [entry.template for entry in section_entries(cfg)]
 
 
 def _signed_in() -> bool:
@@ -216,9 +223,16 @@ class ProfilePageView(FlaskSparkMethodView):
     def get(self):
         if not available():
             abort(404)
-        # the language: the sidebar's buttons (kept for a signed-in user, on every device)
-        return render_template("flaskspark/profile.html", sections=sections(), accounts=accounts_available(),
-                               notifications=_signed_in())
+        # the language and the colour mode: the sidebar's buttons (kept for a signed-in user, on every device)
+        cfg = config.load()
+        context = {}
+        if _signed_in():
+            from .notifications import page_context
+
+            context = page_context(cfg)
+        return render_template("flaskspark/profile.html", sections=section_entries(cfg),
+                               accounts=accounts_available(), notifications=_signed_in(),
+                               notify_url=url_for("core_profile_notifications"), **context)
 
 
 class AccountsApiView(FlaskSparkMethodView):

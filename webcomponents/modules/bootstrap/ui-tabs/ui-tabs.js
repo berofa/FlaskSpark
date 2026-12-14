@@ -17,12 +17,17 @@ const PANEL_ATTRIBUTES = ["heading", "name", "active", "disabled"];
  * it), so Bootstrap's .tab-content > .tab-pane rules (fade on show) apply. WAI-ARIA tabs keyboard pattern
  * (arrow keys, Home / End) with automatic activation.
  *
+ * CSS: --ui-tabs-side-columns, the grid columns of the navigation beside the panes (default
+ * "minmax(10rem, 1fr) 2fr"), e.g. "minmax(10rem, 14rem) minmax(0, 1fr)" for a narrow navigation.
+ *
  * Attributes:
  * - variant: tabs (default), pills, underline, or list (a list group beside the panes).
  * - vertical: the navigation in a column beside the panes (pills, list).
  * - fill / justified: nav-fill / nav-justified. instant: no fade (.tab-pane-instant).
  * - card: a card with the tabs in its header (.card-header-tabs / -pills) and the panes in its body.
  * - persist-key: remembers the active tab in localStorage under this key.
+ * - hash: the address names the tab (page#<name>): a panel named by the address is shown first (before the remembered
+ *   one), a switch writes its name into the address (history.replaceState), a changed address shows its panel.
  * - label: accessible name of the tab list.
  *
  * <ui-tab-panel>: heading (tab label), name (stable id for persistence and events), active, disabled.
@@ -42,6 +47,7 @@ export class UiTabs extends ShadowComponentElement {
   #stopObserving = null;
   #panels = [];
   #restored = false;
+  #onHashChange = () => this.#showHash();
 
   constructor() {
     super();
@@ -57,11 +63,13 @@ export class UiTabs extends ShadowComponentElement {
   connectedCallback() {
     super.connectedCallback();
     this.#stopObserving ??= observeItems(this, PANEL_ATTRIBUTES, () => this.requestRender());
+    window.addEventListener("hashchange", this.#onHashChange);
   }
 
   disconnectedCallback() {
     this.#stopObserving?.();
     this.#stopObserving = null;
+    window.removeEventListener("hashchange", this.#onHashChange);
   }
 
   renderShadow() {
@@ -142,6 +150,9 @@ export class UiTabs extends ShadowComponentElement {
     }
     this.#panels.forEach((other, i) => other.toggleAttribute("active", i === index));
     this.#persist(panel, index);
+    if (this.hasAttribute("hash") && detail.name && location.hash.slice(1) !== detail.name) {
+      history.replaceState(history.state, "", `#${detail.name}`);
+    }
     // The new render (attribute observer) shows the pane; focus and events after it.
     queueMicrotask(() => queueMicrotask(() => {
       if (focus) {
@@ -188,9 +199,32 @@ export class UiTabs extends ShadowComponentElement {
     }
   }
 
+  /** The index of the panel the address names (attribute hash), else -1. */
+  #hashIndex() {
+    if (!this.hasAttribute("hash")) return -1;
+    let name = "";
+    try {
+      name = decodeURIComponent(location.hash.slice(1));
+    } catch {
+      return -1;
+    }
+    const index = name ? this.#panels.findIndex((panel) => panel.getAttribute("name") === name) : -1;
+    return index >= 0 && !this.#panels[index].hasAttribute("disabled") ? index : -1;
+  }
+
+  #showHash() {
+    const index = this.#hashIndex();
+    if (index >= 0) this.show(index);
+  }
+
   #restore() {
     if (this.#restored || !this.#panels.length) return;
     this.#restored = true;
+    const named = this.#hashIndex();
+    if (named >= 0) {
+      this.#panels.forEach((panel, i) => panel.toggleAttribute("active", i === named));
+      return;
+    }
     const key = this.#storageKey();
     let stored = null;
     try {
