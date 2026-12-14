@@ -2058,3 +2058,50 @@ msgstr "Regeln"
 
 msgid "Where your notifications go. Which events go to which channel, the tab «Rules» decides."
 msgstr "Wohin deine Benachrichtigungen gehen. Welche Ereignisse an welchen Kanal gehen, bestimmt der Reiter «Regeln»."
+
+msgid "Add a rule"
+msgstr "Regel hinzufügen"
+
+msgid "Rule"
+msgstr "Regel"
+
+msgid "Rule for %(kind)s"
+msgstr "Regel für %(kind)s"
+
+msgid "Rule for «%(severity)s»"
+msgstr "Regel für «%(severity)s»"
+
+msgid "Type"
+msgstr "Typ"
+
+msgid "What reaches you per severity, unless a rule of a source below says otherwise."
+msgstr "Was dich pro Schweregrad erreicht, sofern unten eine Regel einer Quelle nichts anderes sagt."
+
+msgid "Which events reach you over which channel. A ticked box is saved at once; time window, summary, conditions and actions are under «Details». Without a rule you get no notification; the events are always in the event log."
+msgstr "Welche Ereignisse dich über welchen Kanal erreichen. Ein Häkchen wird sofort gespeichert; Zeitfenster, Zusammenfassung, Bedingungen und Aktionen findest du unter «Details». Ohne Regel erhältst du keine Benachrichtigung; die Ereignisse stehen immer im Ereignisprotokoll."
+
+msgid "also resolved"
+msgstr "auch Entwarnung"
+
+msgid "as by severity"
+msgstr "wie nach Schweregrad"
+
+msgid "every type"
+msgstr "jeder Typ"
+
+msgid "time window"
+msgstr "Zeitfenster"
+
+msgid "%(num)s rule"
+msgid_plural "%(num)s rules"
+msgstr[0] "%(num)s Regel"
+msgstr[1] "%(num)s Regeln"
+
+msgid "Remove the rule"
+msgstr "Regel entfernen"
+
+msgid "Other rules"
+msgstr "Weitere Regeln"
+
+msgid "with conditions"
+msgstr "mit Bedingungen"

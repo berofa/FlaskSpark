@@ -551,3 +551,55 @@ def test_the_page_keeps_channels_and_rules(sso, fake):
     german = client_for(sso, "user")
     german.environ_base["HTTP_ACCEPT_LANGUAGE"] = "de"
     assert "Benachrichtigungen" in german.get("/profile").get_data(as_text=True)
+
+
+def test_the_rules_as_a_matrix_per_source(sso, fake):
+    """#9: the tab «Rules» shows a matrix per source (a row per type, a column per channel); a ticked cell stores the
+    row's channels at once (action set_channels) and keeps the rest of the rule; details in a dialog."""
+    import re
+
+    users = sso.test_users
+    user = client_for(sso, "user")
+
+    def post(**body):
+        return user.post("/profile/notifications", json=body)
+
+    phone = subscriptions.add_channel(users["user"], "fake", "Phone")
+    mail = subscriptions.add_channel(users["user"], "fake", "Mail")
+    eventlog.report(eventlog.Event(source="monitor", type="host.down", subject="web", title="Down"))
+
+    # a cell of a type without a rule: a new exception with that channel
+    assert post(action="set_channels", kind="monitor|host.down", channels=[str(phone.id)]).status_code == 200
+    (rule,) = [r for r in subscriptions.rules_of(users["user"]) if not r.is_base]
+    assert (rule.source, rule.type, rule.subject, rule.channels) == ("monitor", "host.down", None, (phone.id,))
+    # its window set in the dialog stays when a cell changes
+    assert post(action="save_rule", id=rule.id, kind="monitor|host.down", channels=[str(phone.id)],
+                days=["", "0", "1"], start="08:00", end="18:00").status_code == 200
+    assert post(action="set_channels", id=rule.id, channels=[str(phone.id), str(mail.id)]).status_code == 200
+    (rule,) = [r for r in subscriptions.rules_of(users["user"]) if not r.is_base]
+    assert rule.channels == (phone.id, mail.id) and rule.days == (0, 1) and rule.start == "08:00"
+    # no channel left: the rule stays and sends nothing (muted); «as the base rule» removes it
+    assert post(action="set_channels", id=rule.id, channels=[""]).status_code == 200
+    assert [r.channels for r in subscriptions.rules_of(users["user"]) if not r.is_base] == [()]
+    # a base rule's cells
+    assert post(action="set_channels", severity="critical", channels=[str(mail.id)]).status_code == 200
+    (base,) = [r for r in subscriptions.rules_of(users["user"]) if r.is_base]
+    assert (base.severity, base.channels) == ("critical", (mail.id,))
+    assert post(action="set_channels", severity="nope", channels=[]).status_code == 400
+    assert post(action="set_channels", channels=[]).status_code == 400
+    # another user's channel or rule: 404
+    other = client_for(sso, "other")
+    assert other.post("/profile/notifications", json={"action": "set_channels", "id": rule.id,
+                                                       "channels": []}).status_code == 404
+    assert post(action="set_channels", kind="monitor|", channels=["999999"]).status_code == 404
+
+    html = user.get("/profile").get_data(as_text=True)
+    assert 'data-matrix-source="monitor"' in html and 'data-matrix-base="critical"' in html
+    row = re.search(r'<tr[^>]*data-matrix-row="monitor\|host.down"[^>]*>.*?</tr>', html, re.S).group(0)
+    assert f'data-rule="{rule.id}"' in row and "data-reset" in row and row.count("<ui-check") == 2
+    assert re.search(r'<tr[^>]*data-matrix-row="monitor\|"', html)  # «every type» of the source
+    assert f'id="rule-dialog-{rule.id}"' in html and 'id="rule-dialog-new"' in html
+    rules_tab = html[html.index('name="rules"'):]
+    assert "<fieldset" not in rules_tab and "<legend" not in rules_tab and "<details" not in rules_tab
+    for r in subscriptions.rules_of(users["user"]):
+        subscriptions.delete_rule(users["user"], r.id)

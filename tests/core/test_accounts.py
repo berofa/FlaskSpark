@@ -329,7 +329,7 @@ def test_the_profile_is_one_page_with_a_tab_per_topic(sso, clean_accounts):
     html = user.get("/profile").get_data(as_text=True)
     assert "data-profile-tabs" in html and "persist-key" in html
     assert re.findall(r'<ui-tab-panel[^>]*\bname="([^"]+)"', html) == ["accounts", "channels", "rules", "demo"]
-    assert 'data-add-kind="ntfy"' in html and 'data-base-rule="critical"' in html and "data-add-exception" in html
+    assert 'data-add-kind="ntfy"' in html and 'data-matrix-base="critical"' in html and "data-add-exception" in html
     forms = re.findall(r"<form\b[^>]*data-(?:fetch|webpush-form)[^>]*>", html)
     assert forms and all('action="/profile/notifications"' in form for form in forms)
     assert re.search(r"<ui-tabs[^>]*\bhash\b[^>]*data-profile-tabs", html)
