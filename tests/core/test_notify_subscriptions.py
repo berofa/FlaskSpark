@@ -498,7 +498,7 @@ def test_no_page_without_sign_in(client):
 def test_the_page_keeps_channels_and_rules(sso, fake):
     users = sso.test_users
     user = client_for(sso, "user")
-    page = user.get("/profile/notifications")
+    page = user.get("/profile")
     assert page.status_code == 200 and b"data-notifications" in page.data and b'data-add-kind="ntfy"' in page.data
     assert b'data-add-kind="mail"' not in page.data  # no SMTP account of the application
     assert b"/profile/notifications" in user.get("/profile").data
@@ -512,7 +512,7 @@ def test_the_page_keeps_channels_and_rules(sso, fake):
     assert answer.status_code == 200 and answer.get_json()["message"] == "Channel added."
     assert post(user, action="add_channel", kind="ntfy", url="ftp://x", topic="t").status_code == 400
     (phone,) = subscriptions.channels_of(users["user"])
-    html = user.get("/profile/notifications").get_data(as_text=True)
+    html = user.get("/profile").get_data(as_text=True)
     assert "tk_secret_123" not in html and "Phone" in html
     fake_channel = subscriptions.add_channel(users["user"], "fake", "Fake")
     assert post(user, action="test_channel", id=fake_channel.id).status_code == 200
@@ -550,4 +550,4 @@ def test_the_page_keeps_channels_and_rules(sso, fake):
     assert subscriptions.rules_of(users["user"]) == [] and len(subscriptions.channels_of(users["user"])) == 1
     german = client_for(sso, "user")
     german.environ_base["HTTP_ACCEPT_LANGUAGE"] = "de"
-    assert "Benachrichtigungen" in german.get("/profile/notifications").get_data(as_text=True)
+    assert "Benachrichtigungen" in german.get("/profile").get_data(as_text=True)

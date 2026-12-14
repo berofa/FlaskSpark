@@ -1,5 +1,5 @@
 /**
- * «Profile › Notifications» (flaskspark/notifications.html): its forms post JSON with an «action» and refresh the page
+ * The profile's tabs «Channels» and «Rules» (flaskspark/profile-channels.html, profile-rules.html): their forms post JSON with an «action» and refresh the page
  * (<form data-fetch>, flaskspark/forms.js); a form with data-confirm asks first.
  *
  * Browser push ([data-webpush], flaskspark/notify-webpush.html): «Enable on this device» registers the service worker

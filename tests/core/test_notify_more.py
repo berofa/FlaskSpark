@@ -459,7 +459,7 @@ def test_the_page_with_push_summaries_conditions_and_actions(sso, fake, home, ha
     def post(**body):
         return user.post("/profile/notifications", json=body)
 
-    page = user.get("/profile/notifications").get_data(as_text=True)
+    page = user.get("/profile").get_data(as_text=True)
     assert 'data-add-kind="webpush"' in page and "data-webpush" in page and webpush.public_key() in page
     assert 'name="outside"' in page and 'value="home:away"' in page and "Nobody home" in page
     assert 'name="action_mode.host.restart"' in page and ">Restart<" in page
@@ -470,7 +470,7 @@ def test_the_page_with_push_summaries_conditions_and_actions(sso, fake, home, ha
     assert "switched on again" in post(action="enable_webpush", subscription=sub, name="").get_json()["message"]
     assert post(action="enable_webpush", subscription={"endpoint": "x"}).status_code == 400
     (device,) = subscriptions.channels_of(users["user"])
-    page = user.get("/profile/notifications").get_data(as_text=True)
+    page = user.get("/profile").get_data(as_text=True)
     assert f'data-channel-endpoint="{device.settings["endpoint"]}"' in page and sub["endpoint"] not in page
 
     assert post(action="save_base", severity="warning", channels=["", str(device.id)], days=["", "0", "1"],
@@ -493,7 +493,7 @@ def test_the_page_with_push_summaries_conditions_and_actions(sso, fake, home, ha
     assert subscriptions.channels_of(users["user"]) == []
     german = client_for(sso, "user")
     german.environ_base["HTTP_ACCEPT_LANGUAGE"] = "de"
-    page = german.get("/profile/notifications").get_data(as_text=True)
+    page = german.get("/profile").get_data(as_text=True)
     assert "Auf diesem Gerät einschalten" in page and "Ausserhalb dieser Zeit" in page and "ß" not in page
     subscriptions.delete_rule(users["user"], rule.id)
 

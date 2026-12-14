@@ -536,6 +536,17 @@ html.theme-dark {
 }
 
 /* --- Layout helpers for pages ------------------------------------------------------------------------------------- */
+/* A settings-like page: <ui-tabs variant="list" vertical class="app-side-tabs"> with a narrow navigation beside the
+   panes (e.g. the profile); on a narrow screen the navigation sits above them. */
+.app-side-tabs {
+  display: block;
+  --ui-tabs-side-columns: minmax(10rem, 14rem) minmax(0, 1fr);
+
+  @media (width < 48rem) {
+    --ui-tabs-side-columns: minmax(0, 1fr);
+  }
+}
+
 .app-stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

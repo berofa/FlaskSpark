@@ -1,6 +1,9 @@
 {% extends "layouts/main.html" %}
-{#- The profile (signed in; without any sign-in, auth: none, only the modules' sections): the modules' sections (PAGE_SECTIONS["profile"]), the link to «Notifications» and «Accounts»
-    (flaskspark.core.accounts) in <ui-user-accounts> (flaskspark/ui-user-accounts.js, JSON API /api/accounts). -#}
+{#- The profile (#8): one page with a tab per topic (<ui-tabs hash>, the tab in the address, e.g. /profile#rules):
+    «Accounts» (flaskspark.core.accounts, <ui-user-accounts>, JSON API /api/accounts), «Channels» and «Rules» (the
+    notifications of the event log, flaskspark/profile-channels.html and profile-rules.html, their forms post to
+    notify_url) and a tab per section the modules add (PAGE_SECTIONS["profile"]). Without any sign-in (auth: none) only
+    the modules' sections. The language and the colour mode stay with the sidebar's buttons. -#}
 {% block page_title %}{{ _("Profile") }}{% endblock %}
 {% block content %}
   <div class="app-page-head">
@@ -8,23 +11,35 @@
       <h1>{{ _("Profile") }}</h1>
     </div>
   </div>
-  <div class="app-stack">
-    {% for template in sections %}{% include template %}{% endfor %}
-    {% if notifications %}
-      <ui-card class="d-block" heading="{{ _('Notifications') }}" icon="bell" data-profile-notifications>
-        <p class="mb-2">{{ _("Which events reach you, when and over which channels (ntfy, e-mail, in the application).") }}</p>
-        <ui-button size="sm" variant="primary" href="{{ url_for('core_profile_notifications') }}">{{ _("Set up notifications") }}</ui-button>
-      </ui-card>
-    {% endif %}
+  <ui-tabs variant="list" vertical hash persist-key="core-profile" class="app-side-tabs" data-profile-tabs
+           label="{{ _('Profile') }}">
     {% if accounts %}
-      <ui-card class="d-block">
-        <ui-user-accounts src="{{ url_for('core_accounts') }}"></ui-user-accounts>
-      </ui-card>
+      <ui-tab-panel heading="{{ _('Accounts') }}" name="accounts">
+        <ui-card class="d-block">
+          <ui-user-accounts src="{{ url_for('core_accounts') }}"></ui-user-accounts>
+        </ui-card>
+      </ui-tab-panel>
     {% endif %}
-  </div>
+    {% if notifications %}
+      <ui-tab-panel heading="{{ _('Channels') }}" name="channels">
+        {% include "flaskspark/profile-channels.html" %}
+      </ui-tab-panel>
+      <ui-tab-panel heading="{{ _('Rules') }}" name="rules">
+        {% include "flaskspark/profile-rules.html" %}
+      </ui-tab-panel>
+    {% endif %}
+    {% for section in sections %}
+      <ui-tab-panel heading="{{ _(section.label) }}" name="{{ section.module or 'section-%d' % loop.index }}">
+        {% include section.template %}
+      </ui-tab-panel>
+    {% endfor %}
+  </ui-tabs>
 {% endblock %}
 {% block page_scripts %}
   {% if accounts %}
     <script type="module" src="{{ url_for('static', filename='flaskspark/js/ui-user-accounts.js') }}"></script>
+  {% endif %}
+  {% if notifications %}
+    <script type="module" src="{{ url_for('static', filename='flaskspark/js/notifications.js') }}"></script>
   {% endif %}
 {% endblock %}

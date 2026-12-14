@@ -1,4 +1,4 @@
-{#- Adding a channel of browser push (flaskspark.core.eventlog.webpush) on «Profile › Notifications»: the browser of
+{#- Adding a channel of browser push (flaskspark.core.eventlog.webpush) in the profile's tab «Channels»: the browser of
     this device subscribes (Push API, the service worker of `service_worker`) and the page keeps the subscription as a
     channel (action enable_webpush); flaskspark/notifications.js does the work. -#}
 <div data-webpush data-key="{{ webpush_key }}" data-sw="{{ service_worker }}"
@@ -12,7 +12,7 @@
     <p class="small text-warning mb-0">{{ _("Browser push is not possible: the application has no key for it (APP_SECRET_KEY).") }}</p>
   {% else %}
     <p class="small mb-2" data-webpush-state></p>
-    <form data-webpush-form class="d-flex flex-wrap gap-2 justify-content-end">
+    <form action="{{ notify_url }}" data-webpush-form class="d-flex flex-wrap gap-2 justify-content-end">
       <ui-button type="button" size="sm" variant="primary" data-webpush-enable>{{ _("Enable on this device") }}</ui-button>
       <ui-button type="button" size="sm" variant="secondary" outline data-webpush-disable hidden>{{ _("Disable on this device") }}</ui-button>
     </form>

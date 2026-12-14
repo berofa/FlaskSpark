@@ -317,7 +317,27 @@ def test_the_profile_offers_the_types_the_modules_use(sso, clean_accounts):
     assert guest.get("/api/accounts").status_code == 404
     page = guest.get("/profile")
     assert page.status_code == 200 and b"<ui-user-accounts" not in page.data
-    assert b"data-profile-notifications" in page.data
+    assert b'name="channels"' in page.data and b'name="accounts"' not in page.data
+
+
+def test_the_profile_is_one_page_with_a_tab_per_topic(sso, clean_accounts):
+    """#8: accounts, channels, rules and the modules' sections as tabs of one page (<ui-tabs>, the tab in the
+    address); every form of the notifications posts to their API, whatever page it is on."""
+    import re
+
+    user = client_for(sso, "user")
+    html = user.get("/profile").get_data(as_text=True)
+    assert "data-profile-tabs" in html and "persist-key" in html
+    assert re.findall(r'<ui-tab-panel[^>]*\bname="([^"]+)"', html) == ["accounts", "channels", "rules", "demo"]
+    assert 'data-add-kind="ntfy"' in html and 'data-base-rule="critical"' in html and "data-add-exception" in html
+    forms = re.findall(r"<form\b[^>]*data-(?:fetch|webpush-form)[^>]*>", html)
+    assert forms and all('action="/profile/notifications"' in form for form in forms)
+    assert re.search(r"<ui-tabs[^>]*\bhash\b[^>]*data-profile-tabs", html)
+
+
+def test_the_notifications_page_is_now_a_tab_of_the_profile(sso):
+    answer = client_for(sso, "user").get("/profile/notifications")
+    assert answer.status_code == 302 and answer.headers["Location"].endswith("/profile#channels")
 
 
 def test_the_profile_shows_the_modules_sections_without_accounts(sso, monkeypatch):
