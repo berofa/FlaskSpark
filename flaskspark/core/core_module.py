@@ -42,6 +42,15 @@ class Core(Module):
         self.SERVICES = (*type(self).SERVICES, *(s for section, s in self.OPTIONAL_SERVICES.items()
                                                  if enabled(cfg, section)))
 
+    def register(self) -> None:
+        if enabled(self.cfg, "guardian"):
+            from . import modules
+            from .eventlog import objects
+            from .services.guardian.guard import service_objects
+
+            cfg = self.cfg
+            objects.register_provider("services", lambda: service_objects(modules.services(cfg)))
+
     def status_tiles(self) -> list:
         from . import status
 
