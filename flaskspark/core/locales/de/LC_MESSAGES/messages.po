@@ -2282,3 +2282,168 @@ msgstr "Wartung beenden"
 msgid "«every 15m», «every 6h», daily times «02:00, 14:00» or on weekdays «mon-fri 08:00». Empty: no schedule."
 msgstr "«every 15m», «every 6h», tägliche Zeiten «02:00, 14:00» oder an Wochentagen «mon-fri 08:00». Leer: kein Zeitplan."
 
+msgid "Active"
+msgstr "Aktiv"
+
+msgid "Add an object"
+msgstr "Objekt hinzufügen"
+
+msgid "Address (empty: the key)"
+msgstr "Adresse (leer: der Schlüssel)"
+
+msgid "Adopt"
+msgstr "Übernehmen"
+
+msgid "All"
+msgstr "Alle"
+
+msgid "All kinds"
+msgstr "Alle Arten"
+
+msgid "An object can't depend on itself."
+msgstr "Ein Objekt kann nicht von sich selbst abhängen."
+
+msgid "An object needs a key."
+msgstr "Ein Objekt braucht einen Schlüssel."
+
+msgid "An object with this key exists already."
+msgstr "Ein Objekt mit diesem Schlüssel gibt es schon."
+
+#, python-format
+msgid "Check: %(check)s"
+msgstr "Prüfung: %(check)s"
+
+msgid "Checks"
+msgstr "Prüfungen"
+
+msgid "Container"
+msgstr "Container"
+
+msgid "Depends on"
+msgstr "Hängt ab von"
+
+msgid "Found, not adopted"
+msgstr "Gefunden, nicht übernommen"
+
+msgid "Guest"
+msgstr "Gast"
+
+msgid "Host"
+msgstr "Host"
+
+msgid "Key"
+msgstr "Schlüssel"
+
+msgid "Key, name, depends on"
+msgstr "Schlüssel, Name, hängt ab von"
+
+msgid "Keys of other objects, comma separated (set by hand; those of a provider are added)."
+msgstr "Schlüssel anderer Objekte, durch Komma getrennt (von Hand gesetzt; die eines Anbieters kommen dazu)."
+
+msgid "Monitored object"
+msgstr "Überwachtes Objekt"
+
+msgid "Monitored objects"
+msgstr "Überwachte Objekte"
+
+msgid "No object fits the filter."
+msgstr "Kein Objekt passt zum Filter."
+
+msgid "No object yet."
+msgstr "Noch kein Objekt."
+
+msgid "Object"
+msgstr "Objekt"
+
+#, python-format
+msgid "Object %(name)s"
+msgstr "Objekt %(name)s"
+
+msgid "Object adopted."
+msgstr "Objekt übernommen."
+
+msgid "Object removed."
+msgstr "Objekt entfernt."
+
+msgid "Object saved."
+msgstr "Objekt gespeichert."
+
+msgid "Object switched off."
+msgstr "Objekt ausgeschaltet."
+
+msgid "Object switched on."
+msgstr "Objekt eingeschaltet."
+
+msgid "Objects"
+msgstr "Objekte"
+
+msgid "Origin"
+msgstr "Herkunft"
+
+msgid "Ping"
+msgstr "Ping"
+
+#, python-format
+msgid "Remove %(name)s? Its events stay (without an object)."
+msgstr "%(name)s entfernen? Seine Ereignisse bleiben (ohne Objekt)."
+
+msgid "Service"
+msgstr "Dienst"
+
+msgid "Shown instead of the key (optional)."
+msgstr "Wird statt des Schlüssels angezeigt (optional)."
+
+msgid "State"
+msgstr "Zustand"
+
+msgid "Switched off"
+msgstr "Ausgeschaltet"
+
+msgid "The checks are not readable."
+msgstr "Die Prüfungen sind nicht lesbar."
+
+msgid "The object is gone."
+msgstr "Das Objekt gibt es nicht mehr."
+
+msgid "The subject of its events, e.g. a host name (lower case)."
+msgstr "Der Betreff seiner Ereignisse, z.B. ein Hostname (klein geschrieben)."
+
+msgid "URL"
+msgstr "URL"
+
+msgid "Unknown"
+msgstr "Unbekannt"
+
+msgid "Unknown kind of object."
+msgstr "Unbekannte Art von Objekt."
+
+#, python-format
+msgid "Unknown object it depends on: %(keys)s"
+msgstr "Unbekanntes Objekt, von dem es abhängt: %(keys)s"
+
+msgid "Website"
+msgstr "Webseite"
+
+msgid ""
+"What is watched: an event belongs to the object of its subject. What depends on what files events into incidents and "
+"extends maintenance; an object shared with a role shows its events to that role. Objects a provider found stay "
+"«found» until you adopt them; without being adopted they go once no provider names them any more."
+msgstr ""
+"Was überwacht wird: Ein Ereignis gehört zum Objekt seines Betreffs. Was wovon abhängt, ordnet Ereignisse Vorfällen zu"
+" und dehnt Wartungen aus; ein Objekt, das für eine Rolle freigegeben ist, zeigt dieser Rolle seine Ereignisse. "
+"Objekte, die ein Anbieter gefunden hat, bleiben «gefunden», bis du sie übernimmst; nicht übernommen verschwinden sie,"
+" sobald kein Anbieter sie mehr nennt."
+
+msgid "by hand"
+msgstr "von Hand"
+
+msgid "found"
+msgstr "gefunden"
+
+msgid "Search"
+msgstr "Suchen"
+
+#, python-format
+msgid "From the providers: %(keys)s"
+msgstr "Von den Anbietern: %(keys)s"
+

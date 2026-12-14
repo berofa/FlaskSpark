@@ -1,0 +1,119 @@
+{#- The settings' tab «Objects» (#11; flaskspark/settings.html, context: flaskspark.core.web.views.settings_objects
+    .page_context as `ob`): the monitored objects with a filter, a dialog per object (kind, name, dependencies,
+    checks), sharing (<ui-share-dialog>), switching off, adopting what a provider found. Every form posts to
+    /settings/objects (<form data-fetch>, flaskspark/forms.js); the filter and the share buttons: flaskspark/settings.js. -#}
+{% from "flaskspark/icons.html" import icon %}
+{% set objects_url = url_for("core_settings_objects") %}
+
+{%- macro object_form(form_id, o=None) -%}
+  <form action="{{ objects_url }}" data-fetch novalidate id="{{ form_id }}" class="app-stack">
+    <input type="hidden" name="action" value="save_object">
+    <input type="hidden" name="id" value="{{ o.id if o else '' }}">
+    <div class="app-grid-2">
+      <ui-input name="key" label="{{ _('Key') }}" required maxlength="200" value="{{ o.key if o else '' }}"
+                help="{{ _('The subject of its events, e.g. a host name (lower case).') }}"></ui-input>
+      <ui-select name="kind" label="{{ _('Kind') }}" value="{{ o.kind if o else '' }}">
+        <option value=""{% if not o or not o.kind %} selected{% endif %}>{{ _("Unknown") }}</option>
+        {% for key, label in ob.kinds.items() %}
+          <option value="{{ key }}"{% if o and o.kind == key %} selected{% endif %}>{{ _(label) }}</option>
+        {% endfor %}
+      </ui-select>
+    </div>
+    <ui-input name="name" label="{{ _('Name') }}" maxlength="200" value="{{ o.name if o and o.name != o.key else '' }}"
+              help="{{ _('Shown instead of the key (optional).') }}"></ui-input>
+    <ui-input name="parents" label="{{ _('Depends on') }}" value="{{ o.own_parents | join(', ') if o else '' }}"
+              help="{{ _('Keys of other objects, comma separated (set by hand; those of a provider are added).') }}{% if o and o.parents != o.own_parents %} {{ _('From the providers: %(keys)s', keys=o.parents | reject('in', o.own_parents) | join(', ')) }}{% endif %}"></ui-input>
+    {% for c in ob.checks %}
+      {% set settings = (o.checks.get(c.name) if o else none) or {} %}
+      <fieldset class="app-stack">
+        <ui-check switch data-bool name="check.{{ c.name }}.enabled" label="{{ _('Check: %(check)s', check=_(c.label)) }}"{% if settings.enabled %} checked{% endif %}></ui-check>
+        {% for field, label in c.fields %}
+          <ui-input name="check.{{ c.name }}.{{ field }}" label="{{ _(label) }}" maxlength="300" value="{{ settings.get(field, '') }}"></ui-input>
+        {% endfor %}
+      </fieldset>
+    {% endfor %}
+  </form>
+{%- endmacro -%}
+
+{%- macro object_dialog(dialog_id, heading, o=None) -%}
+  <ui-dialog id="{{ dialog_id }}" heading="{{ heading }}">
+    {{ object_form(dialog_id ~ "-form", o) }}
+    <div slot="footer" class="d-flex gap-2">
+      <ui-button size="sm" variant="secondary" outline data-bs-dismiss="dialog">{{ _("Cancel") }}</ui-button>
+      <ui-button size="sm" variant="primary" type="submit" form="{{ dialog_id }}-form">{{ _("Save") if o else _("Add") }}</ui-button>
+    </div>
+  </ui-dialog>
+{%- endmacro -%}
+
+<div class="app-stack" data-settings-objects>
+  <ui-card class="d-block" heading="{{ _('Monitored objects') }}" icon="hdd-network">
+    <p class="small fg-3">{{ _("What is watched: an event belongs to the object of its subject. What depends on what files events into incidents and extends maintenance; an object shared with a role shows its events to that role. Objects a provider found stay «found» until you adopt them; without being adopted they go once no provider names them any more.") }}</p>
+    <div class="app-grid-3 align-items-end mb-3" data-objects-filter>
+      <ui-input type="search" name="filter_text" label="{{ _('Search') }}" placeholder="{{ _('Key, name, depends on') }}" data-objects-filter-text></ui-input>
+      <ui-select name="filter_kind" label="{{ _('Kind') }}" value="" data-objects-filter-kind>
+        <option value="" selected>{{ _("All kinds") }}</option>
+        {% for key, label in ob.kinds.items() %}<option value="{{ key }}">{{ _(label) }}</option>{% endfor %}
+      </ui-select>
+      <ui-select name="filter_state" label="{{ _('State') }}" value="" data-objects-filter-state>
+        <option value="" selected>{{ _("All") }}</option>
+        <option value="on">{{ _("Active") }}</option>
+        <option value="found">{{ _("Found, not adopted") }}</option>
+        <option value="off">{{ _("Switched off") }}</option>
+      </ui-select>
+    </div>
+    <ui-table size="sm" valign="middle" responsive hover data-objects-table><table class="mb-0">
+      <thead><tr><th>{{ _("Object") }}</th><th>{{ _("Kind") }}</th><th>{{ _("Depends on") }}</th><th>{{ _("Checks") }}</th><th>{{ _("Origin") }}</th><th></th></tr></thead>
+      <tbody>
+        {% for o in ob.objects %}
+          <tr data-object-row="{{ o.id }}" data-kind="{{ o.kind }}" data-state="{{ o.state }}"
+              data-search="{{ [o.key, o.name, o.parents | join(' ')] | join(' ') | lower }}"{% if not o.active %} class="opacity-50"{% endif %}>
+            <td><div class="fw-semibold">{{ o.name }}</div>{% if o.name != o.key %}<div class="small fg-3">{{ o.key }}</div>{% endif %}</td>
+            <td>{{ _(ob.kinds[o.kind]) if o.kind in ob.kinds else "–" }}</td>
+            <td class="small">{{ o.parents | join(", ") or "–" }}</td>
+            <td class="small">{{ o.checks_on | join(", ") or "–" }}</td>
+            <td class="small text-nowrap">
+              {% if o.origin %}{{ o.origin }}{% if o.found %} <ui-badge variant="info">{{ _("found") }}</ui-badge>{% endif %}{% else %}{{ _("by hand") }}{% endif %}
+              {% if not o.active %} <ui-badge variant="secondary">{{ _("off") }}</ui-badge>{% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              {% if o.found %}
+                <form action="{{ objects_url }}" data-fetch class="d-inline">
+                  <input type="hidden" name="action" value="adopt"><input type="hidden" name="id" value="{{ o.id }}">
+                  <ui-button size="sm" variant="success" outline type="submit" title="{{ _('Adopt') }}" label="{{ _('Adopt') }}">{{ icon("check-lg") }}</ui-button>
+                </form>
+              {% endif %}
+              <ui-button size="sm" variant="secondary" outline data-bs-toggle="dialog" data-bs-target="#object-dialog-{{ o.id }}"
+                         title="{{ _('Edit') }}" label="{{ _('Edit') }}">{{ icon("pencil") }}</ui-button>
+              {% if ob.share %}
+                <ui-button size="sm" variant="secondary" outline data-object-share="{{ o.id }}" data-name="{{ o.name }}"
+                           title="{{ _('Share') }}" label="{{ _('Share') }}">{{ icon("people") }}</ui-button>
+              {% endif %}
+              <form action="{{ objects_url }}" data-fetch class="d-inline">
+                <input type="hidden" name="action" value="set_active"><input type="hidden" name="id" value="{{ o.id }}">
+                <input type="hidden" name="active" value="{{ '' if o.active else '1' }}">
+                <ui-button size="sm" variant="secondary" outline type="submit"
+                           title="{{ _('Switch off') if o.active else _('Switch on') }}" label="{{ _('Switch off') if o.active else _('Switch on') }}">{{ icon("pause-circle" if o.active else "play-circle") }}</ui-button>
+              </form>
+              <form action="{{ objects_url }}" data-fetch class="d-inline" data-confirm="{{ _('Remove %(name)s? Its events stay (without an object).', name=o.name) }}">
+                <input type="hidden" name="action" value="delete_object"><input type="hidden" name="id" value="{{ o.id }}">
+                <ui-button size="sm" variant="danger" outline type="submit" title="{{ _('Remove') }}" label="{{ _('Remove') }}">{{ icon("trash") }}</ui-button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="fg-3">{{ _("No object yet.") }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></ui-table>
+    <p class="small fg-3 mt-2 mb-0" data-objects-none hidden>{{ _("No object fits the filter.") }}</p>
+    <div class="d-flex justify-content-end mt-3">
+      <ui-button size="sm" variant="primary" data-bs-toggle="dialog" data-bs-target="#object-dialog-new">{{ icon("plus") }} {{ _("Add an object") }}</ui-button>
+    </div>
+  </ui-card>
+</div>
+
+{% for o in ob.objects %}
+  {{ object_dialog("object-dialog-" ~ o.id, _("Object %(name)s", name=o.name), o) }}
+{% endfor %}
+{{ object_dialog("object-dialog-new", _("Add an object")) }}
+{% if ob.share %}<ui-share-dialog data-share-type="{{ ob.share_type }}"></ui-share-dialog>{% endif %}

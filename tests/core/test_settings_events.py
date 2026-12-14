@@ -25,12 +25,14 @@ def sso(app):
 
 @pytest.fixture()
 def tables(app):
-    from flaskspark.core.models import EventJob, EventMaintenance, EventRow, EventSeverity
+    from flaskspark.core.eventlog import objects
+    from flaskspark.core.models import EventMaintenance, EventRow, EventSeverity, MonitorLink, MonitorObject
 
     def clear():
         with db.for_module(db.CORE).session() as s:
-            for model in (EventJob, EventMaintenance, EventSeverity, EventRow):
+            for model in (MonitorLink, MonitorObject, EventMaintenance, EventSeverity, EventRow):
                 s.execute(db.delete(model))
+        objects.invalidate()
 
     clear()
     yield

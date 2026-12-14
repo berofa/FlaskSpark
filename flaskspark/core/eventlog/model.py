@@ -72,6 +72,7 @@ class Event:
     verify_at: float | None = None  # a resolved incident is checked then
     verify_state: str = ""  # pending, partial, ok, given_up
     maintenance_id: int | None = None  # reported during this maintenance: kept, not sent
+    object_id: int | None = None  # the monitored object of its subject (objects.py)
 
     def check(self) -> None:
         if not self.source or not self.type or not self.title:

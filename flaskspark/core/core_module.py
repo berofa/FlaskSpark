@@ -28,7 +28,8 @@ class Core(Module):
     # The application's account the users' mail channels send with (flaskspark.core.eventlog.channels).
     APP_ACCOUNT_TYPES = ("smtp",)
     # An account as an item to share (flaskspark.core.accounts.sharing).
-    SHAREABLES = ("flaskspark.core.accounts.sharing:AccountShareable",)
+    SHAREABLES = ("flaskspark.core.accounts.sharing:AccountShareable",
+                  "flaskspark.core.eventlog.objects:MonitorObjectShareable")
     # Services switched on in config.yaml (<section>: {enabled: true}); off by default.
     OPTIONAL_SERVICES = {
         "notifications": ServiceInfo("notifications", N_("Notifications"),

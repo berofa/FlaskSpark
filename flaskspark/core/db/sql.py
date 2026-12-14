@@ -44,7 +44,8 @@ from sqlalchemy import (  # noqa: F401 - handed through
 from sqlalchemy.exc import IntegrityError, OperationalError  # noqa: F401
 from sqlalchemy.orm import (  # noqa: F401
     Mapped,
-    Session,  # only as a type (a parameter «s: Session»); a session is opened by the API
+    Session,
+    aliased,  # only as a type (a parameter «s: Session»); a session is opened by the API
     column_property,
     mapped_column,
     object_session,
@@ -59,5 +60,5 @@ __all__ = [
     "literal", "Boolean", "Float", "ForeignKey", "Index", "Integer", "LargeBinary", "String", "Table", "Text",
     "UniqueConstraint", "and_", "column", "delete", "func", "insert", "join", "not_", "or_", "select", "table", "type_coerce",
     "update", "IntegrityError", "OperationalError", "Mapped", "Session", "column_property", "mapped_column",
-    "object_session", "joinedload", "relationship", "selectinload", "TypeDecorator",
+    "object_session", "aliased", "joinedload", "relationship", "selectinload", "TypeDecorator",
 ]

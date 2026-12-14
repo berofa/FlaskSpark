@@ -12,12 +12,16 @@
  *   go to POST {items}; the answer's message names the backup, then the page's content again from the server.
  * - Events (flaskspark/settings-events.html): its forms post themselves (<form data-fetch>); a severity applies as soon
  *   as it is chosen ([data-severity]); a form with data-confirm asks first.
+ * - Objects (flaskspark/settings-objects.html): its forms post themselves too; the filter (text, kind, state) hides the
+ *   rows that do not fit; «Share» opens <ui-share-dialog> for the object.
  */
 import { notice, request } from "flaskspark/ui.js";
 import { preload, t } from "flaskspark/i18n.js";
 import { refreshPage, validateForm } from "flaskspark/forms.js";
 import { findInPath, hostOf, inTables } from "flaskspark/shadow-paths.js";
 import { listenEverywhere } from "flaskspark/shadow-events.js";
+import "flaskspark/ui-share-dialog.js";
+import { rowFits } from "flaskspark/object-filter.js";
 
 preload(["Nothing changed.", "Saved", "Removed"]);
 
@@ -225,3 +229,34 @@ listenEverywhere(
   },
   true,
 );
+
+// --- Objects --------------------------------------------------------------------------------------------------------
+/** Show the object rows that fit the filter (text in key, name or dependencies; kind; state). */
+function filterObjects(root = document) {
+  const box = root.querySelector("[data-objects-filter]");
+  if (!box) return;
+  const text = String(box.querySelector("[data-objects-filter-text]")?.value || "").trim().toLowerCase();
+  const kind = String(box.querySelector("[data-objects-filter-kind]")?.value || "");
+  const state = String(box.querySelector("[data-objects-filter-state]")?.value || "");
+  let shown = 0;
+  for (const row of inTables(root.querySelectorAll("[data-objects-table]"), "[data-object-row]")) {
+    const fits = rowFits(row.dataset, { text, kind, state });
+    row.hidden = !fits;
+    if (fits) shown += 1;
+  }
+  const none = root.querySelector("[data-objects-none]");
+  if (none) none.hidden = shown > 0 || !(text || kind || state);
+}
+
+for (const type of ["input", "change"]) {
+  document.addEventListener(type, (event) => {
+    if (findInPath(event.composedPath(), "[data-objects-filter]")) filterObjects();
+  });
+}
+
+document.addEventListener("click", (event) => {
+  const button = findInPath(event.composedPath(), "[data-object-share]");
+  if (!button) return;
+  const dialog = document.querySelector("ui-share-dialog[data-share-type]");
+  dialog?.open(dialog.dataset.shareType, Number(button.dataset.objectShare), { name: button.dataset.name || "" });
+});

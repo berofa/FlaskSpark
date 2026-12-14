@@ -21,14 +21,18 @@ form, stored with severity and status, shown and sent the same way everywhere.
 - **Status**: an event with a key is a problem: open -> acknowledged -> resolved. While it is active, the same source
   and key update it (count, last_ts, texts; the severity only rises) instead of adding a row. An event without a key
   has nothing to resolve (status "none").
+- **Monitored objects** (objects.py): the directory of what is watched (hosts, guests, containers, websites, jobs,
+  …) with their dependencies and checks, by hand or found by the application's providers; an event belongs to the
+  object of its subject, and an object an admin shares with a role shows its events to that role, beyond the areas
+  («Settings › Objects»). Check systems read their targets from it (objects.targets(), e.g. Prometheus http_sd).
 - **Incidents** (incidents.py): an event can belong to another one (attach(event_id, incident_id),
   children(incident_id)): the incident tells, its events are shown with it. The Notifier files events into incidents
-  by the topology (topology.py: what depends on what, from the application's providers), lets warnings and infos of
+  by the topology (topology.py: what depends on what, the objects' dependencies), lets warnings and infos of
   known subjects wait for the collection window, sends critical ones at once, and sends the resolved message of an
   incident only once the application's checks pass («partly resolved» until then).
 - **Maintenance** (maintenance.py): a subject (and what depends on it) under maintenance: its events are only kept;
   what is still open at the end is notified then. Command line `maintenance`, NATS requests on eventlog.maintenance.
-- **Jobs** (jobs.py): scripts and timers report every run (job.run); an admin sets a job's schedule, a missing run
+- **Jobs** (jobs.py): scripts and timers report every run (job.run); an admin sets a job's schedule (a check of its object), a missing run
   is reported (job.missed) and resolved by the next one. Command line `jobs list|set`.
 - **Rules for the sources** (actionrules.py): the rules' action settings in the NATS bucket event_actions, for sources
   that act on their own (e.g. shut a host down at night).
@@ -46,15 +50,16 @@ form, stored with severity and status, shown and sent the same way everywhere.
   JetStream stream EVENTS; the notifications service reports them (config.yaml `notifications.intake`).
 
 Tables: core_events, core_event_severities, core_event_action_uses, core_event_action_runs, core_notify_channels,
-core_notify_rules, core_notify_sent, core_notify_digest, core_notify_keys, core_event_maintenance, core_event_topology
-(flaskspark.core.models).
+core_notify_rules, core_notify_sent, core_notify_digest, core_notify_keys, core_event_maintenance, core_monitor_objects,
+core_monitor_links (flaskspark.core.models).
 """
 
 from __future__ import annotations
 
 from .model import (ACKNOWLEDGED, ACTIVE, CRITICAL, INFO, LOG, NONE, OPEN, RESOLVED, SEVERITIES, WARNING, Action,
                     Event, EventError, more_severe)
-from . import actionrules, channels, conditions, digest, incidents, jobs, maintenance, subscriptions, topology, webpush
+from . import (actionrules, channels, conditions, digest, incidents, jobs, maintenance, objects, subscriptions, topology,
+               webpush)
 from .store import (RETENTION_DAYS, Reported, acknowledge, attach, children, get, kinds, prune, query, report, resolve,
                     retention, set_severity, severities, severity_for)
 
@@ -62,6 +67,6 @@ __all__ = [
     "ACKNOWLEDGED", "ACTIVE", "CRITICAL", "INFO", "LOG", "NONE", "OPEN", "RESOLVED", "SEVERITIES", "WARNING", "Action",
     "Event", "EventError", "more_severe", "RETENTION_DAYS", "Reported", "acknowledge", "attach", "children", "get",
     "kinds", "prune", "query", "report", "resolve", "retention", "set_severity", "severities", "severity_for",
-    "actionrules", "channels", "conditions", "digest", "incidents", "jobs", "maintenance", "subscriptions", "topology",
-    "webpush",
+    "actionrules", "channels", "conditions", "digest", "incidents", "jobs", "maintenance", "objects", "subscriptions",
+    "topology", "webpush",
 ]

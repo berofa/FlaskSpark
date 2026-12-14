@@ -8,20 +8,21 @@ from datetime import datetime
 import pytest
 
 from flaskspark.core import eventlog
-from flaskspark.core.eventlog import Event, jobs
+from flaskspark.core.eventlog import Event, jobs, objects
 
 
 @pytest.fixture()
 def tables(app):
     from flaskspark.core import db
-    from flaskspark.core.models import EventJob, EventRow
+    from flaskspark.core.models import EventRow, MonitorLink, MonitorObject
 
     def clear():
         with db.for_module(db.CORE).session() as s:
-            for model in (EventRow, EventJob):
+            for model in (EventRow, MonitorLink, MonitorObject):
                 s.execute(db.delete(model))
 
     clear()
+    objects.invalidate()
     eventlog.store._last_prune = time.time()
     yield
     clear()

@@ -2200,3 +2200,164 @@ msgstr ""
 msgid "«every 15m», «every 6h», daily times «02:00, 14:00» or on weekdays «mon-fri 08:00». Empty: no schedule."
 msgstr ""
 
+msgid "Active"
+msgstr ""
+
+msgid "Add an object"
+msgstr ""
+
+msgid "Address (empty: the key)"
+msgstr ""
+
+msgid "Adopt"
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "All kinds"
+msgstr ""
+
+msgid "An object can't depend on itself."
+msgstr ""
+
+msgid "An object needs a key."
+msgstr ""
+
+msgid "An object with this key exists already."
+msgstr ""
+
+#, python-format
+msgid "Check: %(check)s"
+msgstr ""
+
+msgid "Checks"
+msgstr ""
+
+msgid "Container"
+msgstr ""
+
+msgid "Depends on"
+msgstr ""
+
+msgid "Found, not adopted"
+msgstr ""
+
+msgid "Guest"
+msgstr ""
+
+msgid "Host"
+msgstr ""
+
+msgid "Key"
+msgstr ""
+
+msgid "Key, name, depends on"
+msgstr ""
+
+msgid "Keys of other objects, comma separated (set by hand; those of a provider are added)."
+msgstr ""
+
+msgid "Monitored object"
+msgstr ""
+
+msgid "Monitored objects"
+msgstr ""
+
+msgid "No object fits the filter."
+msgstr ""
+
+msgid "No object yet."
+msgstr ""
+
+msgid "Object"
+msgstr ""
+
+#, python-format
+msgid "Object %(name)s"
+msgstr ""
+
+msgid "Object adopted."
+msgstr ""
+
+msgid "Object removed."
+msgstr ""
+
+msgid "Object saved."
+msgstr ""
+
+msgid "Object switched off."
+msgstr ""
+
+msgid "Object switched on."
+msgstr ""
+
+msgid "Objects"
+msgstr ""
+
+msgid "Origin"
+msgstr ""
+
+msgid "Ping"
+msgstr ""
+
+#, python-format
+msgid "Remove %(name)s? Its events stay (without an object)."
+msgstr ""
+
+msgid "Service"
+msgstr ""
+
+msgid "Shown instead of the key (optional)."
+msgstr ""
+
+msgid "State"
+msgstr ""
+
+msgid "Switched off"
+msgstr ""
+
+msgid "The checks are not readable."
+msgstr ""
+
+msgid "The object is gone."
+msgstr ""
+
+msgid "The subject of its events, e.g. a host name (lower case)."
+msgstr ""
+
+msgid "URL"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "Unknown kind of object."
+msgstr ""
+
+#, python-format
+msgid "Unknown object it depends on: %(keys)s"
+msgstr ""
+
+msgid "Website"
+msgstr ""
+
+msgid ""
+"What is watched: an event belongs to the object of its subject. What depends on what files events into incidents and "
+"extends maintenance; an object shared with a role shows its events to that role. Objects a provider found stay "
+"«found» until you adopt them; without being adopted they go once no provider names them any more."
+msgstr ""
+
+msgid "by hand"
+msgstr ""
+
+msgid "found"
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
+#, python-format
+msgid "From the providers: %(keys)s"
+msgstr ""
+

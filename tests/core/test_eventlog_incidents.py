@@ -13,7 +13,8 @@ import pytest
 
 from flaskspark.core import eventlog, notify
 from flaskspark.core.config import Config
-from flaskspark.core.eventlog import Event, actionrules, channels, incidents, maintenance, subscriptions, topology
+from flaskspark.core.eventlog import (Event, actionrules, channels, incidents, maintenance, objects, subscriptions,
+                                     topology)
 
 
 class Fake(notify.NotificationChannel):
@@ -38,12 +39,13 @@ def secret_key(monkeypatch):
 @pytest.fixture()
 def tables(app):
     from flaskspark.core import db
-    from flaskspark.core.models import (EventMaintenance, EventRow, EventTopology, NotifyChannel, NotifyRule,
-                                        NotifySent)
+    from flaskspark.core.models import (EventMaintenance, EventRow, MonitorLink, MonitorObject, NotifyChannel,
+                                        NotifyRule, NotifySent)
 
     def clear():
         with db.for_module(db.CORE).session() as s:
-            for model in (NotifyChannel, NotifyRule, NotifySent, EventRow, EventMaintenance, EventTopology):
+            for model in (NotifyChannel, NotifyRule, NotifySent, EventRow, EventMaintenance, MonitorLink,
+                          MonitorObject):
                 s.execute(db.delete(model))
         topology.invalidate()
 
@@ -59,7 +61,7 @@ def fake(tables, monkeypatch):
     monkeypatch.setitem(channels._kinds, "fake", channels.ChannelKind("fake", "Fake", build=lambda c: channel,
                                                                       render_kind="ntfy"))
     monkeypatch.setattr(subscriptions, "user_areas", lambda user_id, cfg=None, url=None: None)
-    monkeypatch.setattr(topology, "_providers", {})
+    monkeypatch.setattr(objects, "_providers", {})
     monkeypatch.setattr(incidents, "_checks", [])
     for severity in (eventlog.CRITICAL, eventlog.WARNING, eventlog.INFO):
         subscribe(severity=severity)
