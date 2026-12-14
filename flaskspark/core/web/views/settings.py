@@ -3,7 +3,8 @@ of the modules (Module.SCREENS, a list with links; when there are any) and a tab
 module with its own sections (Module.SETTINGS: templates of the module) and its settings of config.yaml (Module.CONFIG,
 flaskspark.core.settings). With OpenAccess everyone is an admin (a trusted network).
 
-GET  /settings                        the page (tabs; /settings#access, /settings#<module> open one)
+GET  /settings                        the page (tabs; /settings#access, /settings#<module> open one; the tab
+                                      «Events»: flaskspark.core.web.views.settings_events, #10)
 GET  /api/settings/access             {areas, roles}: the matrix (RoleAccess only, else 404)
 POST /api/settings/access             one cell: {role_id, area, allowed} -> the matrix and a message
 GET  /api/settings/users              {users: [{id, username, email, name, role_id, role, override, sso_role}], roles}
@@ -38,6 +39,7 @@ from flaskspark.views.flaskspark_method_view import FlaskSparkMethodView
 from flaskspark.core import accounts, config, leftovers, modules, settings
 from flaskspark.core.web import ADMIN, get_access, user_id
 from flaskspark.core.web.access import AccessError
+from flaskspark.core.web.views import settings_events
 from flaskspark.core.web.views.profile import AccountApiView, AccountsApiView, UserAccounts
 
 log = logging.getLogger(__name__)
@@ -290,7 +292,8 @@ class SettingsView(FlaskSparkMethodView):
                                screen_tabs=[tab for tab in tabs if tab["screens"] and screens],
                                matrix=matrix(access) if access.HAS_MATRIX else None,
                                users=access.users() if access.HAS_USERS else None, me=user_id(),
-                               app_accounts=bool(app_offered()), screens=screens, leftovers=data_items())
+                               app_accounts=bool(app_offered()), screens=screens, leftovers=data_items(),
+                               ev=settings_events.page_context())
 
 
 class AccessApiView(FlaskSparkMethodView):

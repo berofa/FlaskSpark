@@ -10,11 +10,14 @@
  *   restart), then the page's content again from the server.
  * - Data: «Remove» (one item) or «Clean up all» opens a dialog that lists exactly what is deleted; confirmed, the items
  *   go to POST {items}; the answer's message names the backup, then the page's content again from the server.
+ * - Events (flaskspark/settings-events.html): its forms post themselves (<form data-fetch>); a severity applies as soon
+ *   as it is chosen ([data-severity]); a form with data-confirm asks first.
  */
 import { notice, request } from "flaskspark/ui.js";
 import { preload, t } from "flaskspark/i18n.js";
 import { refreshPage, validateForm } from "flaskspark/forms.js";
 import { findInPath, hostOf, inTables } from "flaskspark/shadow-paths.js";
+import { listenEverywhere } from "flaskspark/shadow-events.js";
 
 preload(["Nothing changed.", "Saved", "Removed"]);
 
@@ -203,3 +206,22 @@ document.addEventListener("click", async (event) => {
     confirm.removeAttribute("disabled");
   }
 });
+
+// --- Events ---------------------------------------------------------------------------------------------------------
+listenEverywhere("change", (event) => {
+  const form = event.target instanceof Element ? event.target.closest("form[data-severity]") : null;
+  if (form) form.requestSubmit();
+});
+
+listenEverywhere(
+  "submit",
+  (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.hasAttribute("data-confirm")) return;
+    if (!window.confirm(form.dataset.confirm)) {
+      event.preventDefault();
+      event.stopPropagation(); // before forms.js (it listens while the event bubbles)
+    }
+  },
+  true,
+);

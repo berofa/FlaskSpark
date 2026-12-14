@@ -1975,15 +1975,19 @@ msgstr ""
 msgid "Not yet"
 msgstr ""
 
+#, python-format
 msgid "Partly resolved: %(what)s"
 msgstr ""
 
+#, python-format
 msgid "Maintenance of %(subject)s: %(minutes)s min"
 msgstr ""
 
+#, python-format
 msgid "Maintenance of %(subject)s ended"
 msgstr ""
 
+#, python-format
 msgid "Edit the channel %(name)s"
 msgstr ""
 
@@ -1999,9 +2003,11 @@ msgstr ""
 msgid "Rule"
 msgstr ""
 
+#, python-format
 msgid "Rule for %(kind)s"
 msgstr ""
 
+#, python-format
 msgid "Rule for «%(severity)s»"
 msgstr ""
 
@@ -2011,7 +2017,9 @@ msgstr ""
 msgid "What reaches you per severity, unless a rule of a source below says otherwise."
 msgstr ""
 
-msgid "Which events reach you over which channel. A ticked box is saved at once; time window, summary, conditions and actions are under «Details». Without a rule you get no notification; the events are always in the event log."
+msgid ""
+"Which events reach you over which channel. A ticked box is saved at once; time window, summary, conditions and "
+"actions are under «Details». Without a rule you get no notification; the events are always in the event log."
 msgstr ""
 
 msgid "also resolved"
@@ -2026,6 +2034,7 @@ msgstr ""
 msgid "time window"
 msgstr ""
 
+#, python-format
 msgid "%(num)s rule"
 msgid_plural "%(num)s rules"
 msgstr[0] ""
@@ -2039,3 +2048,155 @@ msgstr ""
 
 msgid "with conditions"
 msgstr ""
+
+#, python-format
+msgid "%(n)s min"
+msgstr ""
+
+msgid "A job needs a source and a name."
+msgstr ""
+
+#, python-format
+msgid "A maintenance needs a subject and 1 to %(max)s minutes."
+msgstr ""
+
+msgid "Add a job"
+msgstr ""
+
+msgid "Applies to events reported from now on. «The source's»: as the source reports it."
+msgstr ""
+
+msgid ""
+"During a maintenance the events of its subject and of everything that depends on it are kept, but nobody is notified;"
+" what is still open at its end is reported then."
+msgstr ""
+
+msgid "Events"
+msgstr ""
+
+msgid "Failed"
+msgstr ""
+
+msgid "Grace"
+msgstr ""
+
+msgid "Grace (minutes)"
+msgstr ""
+
+msgid "How late a run may come before it counts as missing. Empty: the schedule's default."
+msgstr ""
+
+msgid "Its name in the runs (the subject), e.g. nightly"
+msgstr ""
+
+msgid "Job"
+msgstr ""
+
+#, python-format
+msgid "Job %(name)s"
+msgstr ""
+
+msgid "Job removed."
+msgstr ""
+
+msgid "Job saved."
+msgstr ""
+
+msgid "Jobs"
+msgstr ""
+
+msgid "Label"
+msgstr ""
+
+msgid "Last run"
+msgstr ""
+
+msgid "Log only"
+msgstr ""
+
+msgid "Maintenance"
+msgstr ""
+
+msgid "Maintenance ended."
+msgstr ""
+
+msgid "Maintenance started."
+msgstr ""
+
+msgid "Minutes"
+msgstr ""
+
+msgid "No events yet."
+msgstr ""
+
+msgid "No job yet."
+msgstr ""
+
+msgid "No maintenance running."
+msgstr ""
+
+msgid "No run yet"
+msgstr ""
+
+msgid "No such maintenance (any more)."
+msgstr ""
+
+msgid "Reason"
+msgstr ""
+
+#, python-format
+msgid "Remove the schedule of %(job)s? Its runs stay in the event log."
+msgstr ""
+
+msgid "Run missing"
+msgstr ""
+
+msgid "Schedule"
+msgstr ""
+
+#, python-format
+msgid "Schedule not possible: %(reason)s"
+msgstr ""
+
+msgid ""
+"Scripts and timers that report their runs as events. With a schedule, a run that does not come in time is reported; a"
+" job may be set up before its first run."
+msgstr ""
+
+#, python-format
+msgid "Severity of %(type)s"
+msgstr ""
+
+msgid "Severity per type"
+msgstr ""
+
+msgid "Severity saved."
+msgstr ""
+
+msgid "Shown instead of the name (optional)."
+msgstr ""
+
+msgid "Start maintenance"
+msgstr ""
+
+msgid "The source's"
+msgstr ""
+
+msgid "Unknown type or severity."
+msgstr ""
+
+msgid "Who reports its runs, e.g. backup"
+msgstr ""
+
+msgid "default"
+msgstr ""
+
+msgid "e.g. a host"
+msgstr ""
+
+msgid "End maintenance"
+msgstr ""
+
+msgid "«every 15m», «every 6h», daily times «02:00, 14:00» or on weekdays «mon-fri 08:00». Empty: no schedule."
+msgstr ""
+
