@@ -1,10 +1,17 @@
-{#- The profile's tab «Rules» (flaskspark/profile.html, context: flaskspark.core.web.views.notifications.page_context):
-    a base rule per severity and the exceptions. Every form posts JSON with an «action» to notify_url (<form data-fetch>,
-    flaskspark/forms.js) and the page refreshes; [data-confirm] asks first (flaskspark/notifications.js). -#}
+{#- The profile's tab «Rules» (#9; flaskspark/profile.html, context: flaskspark.core.web.views.notifications
+    .page_context, the rows from matrix()): what reaches the user, as a matrix. A row per severity (base rules), then
+    a card per source with a row for «every type» and one per type; a column per channel of the user. A ticked cell
+    stores the row's channels at once (action set_channels, flaskspark/notifications.js) and keeps the rest of the rule;
+    window, summary, conditions and actions in a dialog per rule (save_base, save_rule). Rules with a subject, a
+    severity or conditions are rows of their own below their type. -#}
 {% from "flaskspark/icons.html" import icon %}
+
+{#- --- the form of a rule (dialogs) ------------------------------------------------------------------------------ #}
+{%- macro group_head(text) -%}<div class="small fw-semibold mb-1">{{ text }}</div>{%- endmacro -%}
+
 {%- macro channel_choice(rule) -%}
-  <fieldset class="mb-2">
-    <legend class="small fw-semibold mb-1">{{ _("Channels") }}</legend>
+  <div role="group" aria-label="{{ _('Channels') }}">
+    {{ group_head(_("Channels")) }}
     <input type="hidden" name="channels" value="">
     {% for c in channels %}
       <ui-check name="channels" value="{{ c.id }}" label="{{ c.name }} ({{ c.label }})"
@@ -12,117 +19,105 @@
     {% else %}
       <p class="small fg-3 mb-0">{{ _("No channel yet: add one in the tab «Channels».") }}</p>
     {% endfor %}
-  </fieldset>
+    <p class="small fg-3 mb-0">{{ _("No channel chosen: these events are not sent at all.") }}</p>
+  </div>
+{%- endmacro -%}
+
+{%- macro day_checks(name, chosen) -%}
+  <input type="hidden" name="{{ name }}" value="">
+  <div class="d-flex flex-wrap column-gap-3">
+    {% for label in day_labels %}
+      <ui-check inline name="{{ name }}" value="{{ loop.index0 }}" label="{{ _(label) }}"
+                {% if chosen is none or loop.index0 in chosen %}checked{% endif %}></ui-check>
+    {% endfor %}
+  </div>
 {%- endmacro -%}
 
 {%- macro window_fields(rule) -%}
-  <fieldset class="mb-2">
-    <legend class="small fw-semibold mb-1">{{ _("When") }}</legend>
-    <input type="hidden" name="days" value="">
-    <div class="d-flex flex-wrap gap-3 mb-2">
-      {% for label in day_labels %}
-        <ui-check name="days" value="{{ loop.index0 }}" label="{{ _(label) }}"
-                  {% if not rule or loop.index0 in rule.days %}checked{% endif %}></ui-check>
-      {% endfor %}
-    </div>
-    <div class="row g-2">
-      <div class="sm:col-6"><ui-input type="time" name="start" label="{{ _('From') }}" value="{{ rule.start if rule and rule.start else '' }}"></ui-input></div>
-      <div class="sm:col-6"><ui-input type="time" name="end" label="{{ _('Until') }}" value="{{ rule.end if rule and rule.end else '' }}"
-                                      help="{{ _('Both empty: all day. An end before the start reaches past midnight.') }}"></ui-input></div>
-    </div>
-  </fieldset>
-  <div class="row g-2 mb-2">
-    <div class="sm:col-6"><ui-check switch data-bool name="resolved" label="{{ _('Also when resolved') }}"{% if rule and rule.resolved %} checked{% endif %}></ui-check></div>
-    <div class="sm:col-6"><ui-input type="number" name="throttle_minutes" min="0" max="10080" step="1" label="{{ _('Pause (minutes)') }}"
-                                    value="{{ rule.throttle_minutes if rule else 0 }}"
-                                    help="{{ _('The same problem again within this time is not sent again (a higher severity is).') }}"></ui-input></div>
-  </div>
-  <div class="row g-2 mb-2">
-    <div class="sm:col-6">
+  <div role="group" aria-label="{{ _('When') }}">
+    {{ group_head(_("When")) }}
+    {{ day_checks("days", rule.days if rule else none) }}
+    <div class="app-grid-2 mt-2">
+      <ui-input type="time" name="start" label="{{ _('From') }}" value="{{ rule.start if rule and rule.start else '' }}"></ui-input>
+      <ui-input type="time" name="end" label="{{ _('Until') }}" value="{{ rule.end if rule and rule.end else '' }}"
+                help="{{ _('Both empty: all day. An end before the start reaches past midnight.') }}"></ui-input>
       <ui-select name="outside" label="{{ _('Outside this time') }}" value="{{ rule.outside if rule else 'drop' }}">
         <option value="drop"{% if not rule or rule.outside != 'collect' %} selected{% endif %}>{{ _("Do not send") }}</option>
         <option value="collect"{% if rule and rule.outside == 'collect' %} selected{% endif %}>{{ _("Collect for a summary") }}</option>
       </ui-select>
+      <ui-input type="time" name="digest_time" label="{{ _('Summary at') }}" value="{{ rule.digest_time if rule and rule.digest_time else '' }}"
+                help="{{ _('Only when collecting. Empty: as soon as the time above begins again.') }}"></ui-input>
+      <ui-input type="number" name="throttle_minutes" min="0" max="10080" step="1" label="{{ _('Pause (minutes)') }}"
+                value="{{ rule.throttle_minutes if rule else 0 }}"
+                help="{{ _('The same problem again within this time is not sent again (a higher severity is).') }}"></ui-input>
+      <div class="pt-4"><ui-check switch data-bool name="resolved" label="{{ _('Also when resolved') }}"{% if rule and rule.resolved %} checked{% endif %}></ui-check></div>
     </div>
-    <div class="sm:col-6"><ui-input type="time" name="digest_time" label="{{ _('Summary at') }}" value="{{ rule.digest_time if rule and rule.digest_time else '' }}"
-                                    help="{{ _('Only when collecting. Empty: as soon as the time above begins again.') }}"></ui-input></div>
   </div>
-  {{ condition_fields(rule) }}
-  {{ action_fields(rule) }}
 {%- endmacro -%}
 
 {%- macro condition_fields(rule) -%}
   {% if providers %}
-    <fieldset class="mb-2" data-conditions>
-      <legend class="small fw-semibold mb-1">{{ _("Only if") }}</legend>
-      <div class="row g-2">
+    <div role="group" aria-label="{{ _('Only if') }}" data-conditions>
+      {{ group_head(_("Only if")) }}
+      <div class="app-grid-2">
         {% for key, label, choices in providers %}
           {% set current = (rule.conditions | selectattr("provider", "equalto", key) | map(attribute="value") | first) if rule else "" %}
-          <div class="sm:col-6">
-            <ui-select name="conditions" label="{{ _(label) }}" value="{{ key ~ ':' ~ current if current else '' }}">
-              <option value="">{{ _("No condition") }}</option>
-              {% for value, text in choices %}
-                <option value="{{ key }}:{{ value }}"{% if value == current %} selected{% endif %}>{{ _(text) }}</option>
-              {% endfor %}
-            </ui-select>
-          </div>
+          <ui-select name="conditions" label="{{ _(label) }}" value="{{ key ~ ':' ~ current if current else '' }}">
+            <option value="">{{ _("No condition") }}</option>
+            {% for value, text in choices %}
+              <option value="{{ key }}:{{ value }}"{% if value == current %} selected{% endif %}>{{ _(text) }}</option>
+            {% endfor %}
+          </ui-select>
         {% endfor %}
       </div>
       <p class="small fg-3 mb-0">{{ _("All conditions must hold; one that is not known at the moment counts as not met. Otherwise the event counts as outside this time.") }}</p>
-    </fieldset>
+    </div>
   {% endif %}
 {%- endmacro -%}
 
 {%- macro action_fields(rule) -%}
   {% if known_actions %}
-    <details class="mb-2" data-actions>
-      <summary class="small fw-semibold">{{ _("Actions") }}</summary>
-      <p class="small fg-3 mt-1">{{ _("What happens with an action an event offers: a button in the message, run automatically (once per event, only where the source allows it; outside its time a button), or neither. A button outside its time is left out.") }}</p>
+    <div role="group" aria-label="{{ _('Actions') }}" data-actions>
+      {{ group_head(_("Actions")) }}
+      <p class="small fg-3 mb-2">{{ _("What happens with an action an event offers: a button in the message, run automatically (once per event, only where the source allows it; outside its time a button), or neither. A button outside its time is left out.") }}</p>
       {% for name, label in known_actions.items() %}
         {% set setting = rule.action_setting(name) if rule else {} %}
-        <fieldset class="mb-2" data-action="{{ name }}">
-          <legend class="small mb-1">{{ _(label) }}</legend>
-          <div class="row g-2">
-            <div class="md:col-4">
-              <ui-select name="action_mode.{{ name }}" label="{{ _('Mode') }}" value="{{ setting.mode or 'button' }}">
-                {% for mode, text in mode_labels.items() %}
-                  <option value="{{ mode }}"{% if (setting.mode or 'button') == mode %} selected{% endif %}>{{ _(text) }}</option>
-                {% endfor %}
-              </ui-select>
-            </div>
-            <div class="md:col-4"><ui-input type="time" name="action_start.{{ name }}" label="{{ _('From') }}" value="{{ setting.start or '' }}"></ui-input></div>
-            <div class="md:col-4"><ui-input type="time" name="action_end.{{ name }}" label="{{ _('Until') }}" value="{{ setting.end or '' }}"></ui-input></div>
+        <div class="mb-3" data-action="{{ name }}" role="group" aria-label="{{ _(label) }}">
+          <div class="small mb-1">{{ _(label) }}</div>
+          <div class="app-grid-3">
+            <ui-select name="action_mode.{{ name }}" label="{{ _('Mode') }}" value="{{ setting.mode or 'button' }}">
+              {% for mode, text in mode_labels.items() %}
+                <option value="{{ mode }}"{% if (setting.mode or 'button') == mode %} selected{% endif %}>{{ _(text) }}</option>
+              {% endfor %}
+            </ui-select>
+            <ui-input type="time" name="action_start.{{ name }}" label="{{ _('From') }}" value="{{ setting.start or '' }}"></ui-input>
+            <ui-input type="time" name="action_end.{{ name }}" label="{{ _('Until') }}" value="{{ setting.end or '' }}"></ui-input>
           </div>
-          <input type="hidden" name="action_days.{{ name }}" value="">
-          <div class="d-flex flex-wrap gap-3 mt-1">
-            {% for day in day_labels %}
-              <ui-check name="action_days.{{ name }}" value="{{ loop.index0 }}" label="{{ _(day) }}"
-                        {% if setting.days is not defined or setting.days is none or loop.index0 in setting.days %}checked{% endif %}></ui-check>
-            {% endfor %}
-          </div>
-        </fieldset>
+          {{ day_checks("action_days." ~ name, setting.days if setting.days is defined else none) }}
+        </div>
       {% endfor %}
-    </details>
+    </div>
   {% endif %}
 {%- endmacro -%}
 
-{%- macro exception_form(rule=None) -%}
-  <form action="{{ notify_url }}" data-fetch novalidate>
-    <input type="hidden" name="action" value="save_rule">
-    {% if rule %}<input type="hidden" name="id" value="{{ rule.id }}">{% endif %}
-    {% set current = (rule.source or "") ~ "|" ~ (rule.type or "") if rule and (rule.source or rule.type) else "" %}
-    <div class="row g-2 mb-2">
-      <div class="md:col-4">
-        <ui-select name="kind" label="{{ _('Type of event') }}" value="{{ current }}">
+{#- A rule's form: severity set (a base rule), else an exception (kind, subject, severity). -#}
+{%- macro rule_form(form_id, rule=None, severity=None) -%}
+  <form action="{{ notify_url }}" data-fetch novalidate id="{{ form_id }}" class="app-stack">
+    {% if severity %}
+      <input type="hidden" name="action" value="save_base"><input type="hidden" name="severity" value="{{ severity }}">
+    {% else %}
+      <input type="hidden" name="action" value="save_rule">
+      {% if rule %}<input type="hidden" name="id" value="{{ rule.id }}">{% endif %}
+      {% set current = (rule.source or "") ~ "|" ~ (rule.type or "") if rule and (rule.source or rule.type) else "" %}
+      <div class="app-grid-3">
+        <ui-select name="kind" label="{{ _('Type of event') }}" value="{{ current }}" data-kind-select>
           <option value=""{% if not current %} selected{% endif %}>{{ _("Any") }}</option>
           {% for value, label in kind_options %}
             <option value="{{ value }}"{% if value == current %} selected{% endif %}>{{ label }}</option>
           {% endfor %}
           {% if current and current not in kind_options | map("first") | list %}<option value="{{ current }}" selected>{{ current.replace("|", " · ") }}</option>{% endif %}
         </ui-select>
-      </div>
-      <div class="md:col-4"><ui-input name="subject" label="{{ _('Subject') }}" value="{{ rule.subject if rule and rule.subject else '' }}" maxlength="200"></ui-input></div>
-      <div class="md:col-4">
+        <ui-input name="subject" label="{{ _('Subject') }}" value="{{ rule.subject if rule and rule.subject else '' }}" maxlength="200"></ui-input>
         <ui-select name="severity" label="{{ _('Severity') }}" value="{{ rule.severity if rule and rule.severity else '' }}">
           <option value="">{{ _("Any") }}</option>
           {% for key, label in severity_labels.items() %}
@@ -130,71 +125,141 @@
           {% endfor %}
         </ui-select>
       </div>
-    </div>
+    {% endif %}
     {{ channel_choice(rule) }}
-    <p class="small fg-3">{{ _("No channel chosen: these events are not sent at all.") }}</p>
     {{ window_fields(rule) }}
-    {% if rule %}<ui-check switch data-bool name="enabled" label="{{ _('Rule switched on') }}"{% if rule.enabled %} checked{% endif %}></ui-check>{% endif %}
-    <div class="d-flex justify-content-end gap-2">
-      <ui-button type="submit" size="sm" variant="primary">{{ _("Save") if rule else _("Add") }}</ui-button>
-    </div>
+    {{ condition_fields(rule) }}
+    {{ action_fields(rule) }}
+    {% if rule and not severity %}<ui-check switch data-bool name="enabled" label="{{ _('Rule switched on') }}"{% if rule.enabled %} checked{% endif %}></ui-check>{% endif %}
   </form>
 {%- endmacro -%}
 
-<div class="app-stack" data-notifications-rules>
-{#- --- base rules ------------------------------------------------------------------------------------------- #}
-<ui-card class="d-block" heading="{{ _('By severity') }}" icon="sliders">
-  <p class="small fg-3">{{ _("What reaches you per severity, unless an exception below says otherwise.") }}</p>
-  {% for severity, rule in base.items() %}
-    <details class="mb-3" data-base-rule="{{ severity }}"{% if rule %} open{% endif %}>
-      <summary class="fw-semibold">{{ _(severity_labels[severity]) }}:
-        {% if rule %}
-          <span class="fw-normal">{{ channel_names(rule) | join(", ") or _("no channel") }}</span>
-          {% if rule.outside == "collect" %}<ui-badge variant="secondary">{{ _("with summary") }}</ui-badge>{% endif %}
-        {% else %}<span class="fw-normal fg-3">{{ _("no rule (no notification)") }}</span>{% endif %}
-      </summary>
-      <form action="{{ notify_url }}" data-fetch novalidate class="mt-2">
-        <input type="hidden" name="action" value="save_base"><input type="hidden" name="severity" value="{{ severity }}">
-        {{ channel_choice(rule) }}
-        {{ window_fields(rule) }}
-        <div class="d-flex justify-content-end"><ui-button type="submit" size="sm" variant="primary">{{ _("Save") }}</ui-button></div>
-      </form>
-      {% if rule %}
-        <form action="{{ notify_url }}" data-fetch class="text-end mt-1" data-confirm="{{ _('Remove this rule?') }}">
-          <input type="hidden" name="action" value="delete_base"><input type="hidden" name="severity" value="{{ severity }}">
-          <ui-button type="submit" size="sm" variant="danger" outline>{{ _("No rule") }}</ui-button>
-        </form>
-      {% endif %}
-    </details>
-  {% endfor %}
-</ui-card>
+{%- macro rule_dialog(dialog_id, heading, rule=None, severity=None) -%}
+  <ui-dialog id="{{ dialog_id }}" heading="{{ heading }}" size="lg" scrollable>
+    {{ rule_form(dialog_id ~ "-form", rule, severity) }}
+    <div slot="footer" class="d-flex gap-2">
+      <ui-button size="sm" variant="secondary" outline data-bs-dismiss="dialog">{{ _("Cancel") }}</ui-button>
+      <ui-button size="sm" variant="primary" type="submit" form="{{ dialog_id }}-form">{{ _("Save") if rule or severity else _("Add") }}</ui-button>
+    </div>
+  </ui-dialog>
+{%- endmacro -%}
 
-{#- --- exceptions ------------------------------------------------------------------------------------------- #}
-<ui-card class="d-block" heading="{{ _('Exceptions') }}" icon="funnel">
-  <p class="small fg-3">{{ _("For certain events: the most specific matching exception wins over the rule of the severity.") }}</p>
-  {% for rule in exceptions %}
-    <details class="mb-3" data-exception="{{ rule.id }}">
-      <summary>
-        <span class="fw-semibold">{{ [rule.source, rule.type] | select | join(" · ") or _("Any") }}</span>
-        {% if rule.subject %}· {{ _("subject «%(text)s»", text=rule.subject) }}{% endif %}
-        {% if rule.severity %}· {{ _(severity_labels[rule.severity]) }}{% endif %}
-        → {{ channel_names(rule) | join(", ") or _("no notification") }}
-        {% for condition in rule.conditions %}{% set labels = condition_label(condition) %}· {{ _(labels[1]) }} {% endfor %}
-        {% if rule.outside == "collect" %}<ui-badge variant="secondary">{{ _("with summary") }}</ui-badge>{% endif %}
-        {% if not rule.enabled %}<ui-badge variant="secondary">{{ _("switched off") }}</ui-badge>{% endif %}
-      </summary>
-      <div class="mt-2">{{ exception_form(rule) }}</div>
-      <form action="{{ notify_url }}" data-fetch class="text-end mt-1" data-confirm="{{ _('Remove this rule?') }}">
-        <input type="hidden" name="action" value="delete_rule"><input type="hidden" name="id" value="{{ rule.id }}">
-        <ui-button type="submit" size="sm" variant="danger" outline>{{ _("Remove") }}</ui-button>
-      </form>
-    </details>
-  {% else %}
-    <p class="fg-3">{{ _("No exception.") }}</p>
+{#- --- the matrix ------------------------------------------------------------------------------------------------ #}
+{%- macro cells(rule) -%}
+  {% for c in channels %}
+    <td class="text-center"><ui-check data-matrix-cell value="{{ c.id }}" aria-label="{{ c.name }}" title="{{ c.name }}"
+                                      {% if rule and c.id in rule.channels %}checked{% endif %}></ui-check></td>
   {% endfor %}
-  <details class="mt-3" data-add-exception>
-    <summary>{{ _("Add an exception") }}</summary>
-    <div class="mt-2">{{ exception_form() }}</div>
-  </details>
-</ui-card>
+{%- endmacro -%}
+
+{%- macro badges(rule, fallback) -%}
+  <div class="d-flex flex-wrap gap-1 small">
+  {% if not rule %}<span class="fg-3">{{ fallback }}</span>
+  {% else %}
+    {% if not rule.enabled %}<ui-badge variant="secondary">{{ _("switched off") }}</ui-badge>{% endif %}
+    {% if not rule.channels %}<ui-badge variant="warning">{{ _("no notification") }}</ui-badge>{% endif %}
+    {% if rule.start or rule.days | length < 7 %}<ui-badge variant="info" title="{{ rule.start or '' }}–{{ rule.end or '' }}">{{ _("time window") }}</ui-badge>{% endif %}
+    {% if rule.outside == "collect" %}<ui-badge variant="secondary">{{ _("with summary") }}</ui-badge>{% endif %}
+    {% if rule.resolved %}<ui-badge variant="secondary">{{ _("also resolved") }}</ui-badge>{% endif %}
+    {% for condition in rule.conditions %}{% set labels = condition_label(condition) %}<ui-badge variant="secondary">{{ _(labels[1]) }}</ui-badge>{% endfor %}
+  {% endif %}
+  </div>
+{%- endmacro -%}
+
+{%- macro row_actions(rule, dialog_id, reset_action, reset_field, reset_value, preset="") -%}
+  <td class="text-end text-nowrap">
+    <ui-button size="sm" variant="secondary" outline data-bs-toggle="dialog" data-bs-target="#{{ dialog_id }}"
+               {% if preset %}data-preset-kind="{{ preset }}"{% endif %}
+               title="{{ _('Details') }}" label="{{ _('Details') }}">{{ icon("sliders") }}</ui-button>
+    {% if rule %}
+      <form action="{{ notify_url }}" data-fetch class="d-inline" data-reset data-confirm="{{ _('Remove this rule?') }}">
+        <input type="hidden" name="action" value="{{ reset_action }}"><input type="hidden" name="{{ reset_field }}" value="{{ reset_value }}">
+        <ui-button type="submit" size="sm" variant="secondary" outline title="{{ _('Remove the rule') }}" label="{{ _('Remove the rule') }}">{{ icon("arrow-counterclockwise") }}</ui-button>
+      </form>
+    {% endif %}
+  </td>
+{%- endmacro -%}
+
+{%- macro head_row(first) -%}
+  <thead><tr><th>{{ first }}</th>{% for c in channels %}<th class="text-center small" title="{{ c.label }}">{{ c.name }}</th>{% endfor %}<th></th></tr></thead>
+{%- endmacro -%}
+
+<div class="app-stack" data-notifications-rules data-url="{{ notify_url }}">
+  <p class="fg-3 mb-0">{{ _("Which events reach you over which channel. A ticked box is saved at once; time window, summary, conditions and actions are under «Details». Without a rule you get no notification; the events are always in the event log.") }}</p>
+  {% if not channels %}<ui-alert variant="info">{{ _("No channel yet: add one in the tab «Channels».") }}</ui-alert>{% endif %}
+
+  <ui-card class="d-block" heading="{{ _('By severity') }}" icon="sliders">
+    <p class="small fg-3">{{ _("What reaches you per severity, unless a rule of a source below says otherwise.") }}</p>
+    <ui-table size="sm" valign="middle" responsive hover><table class="mb-0">
+      {{ head_row(_("Severity")) }}
+      <tbody>
+        {% for severity, rule in matrix.base %}
+          <tr data-matrix-base="{{ severity }}"{% if rule %} data-rule="{{ rule.id }}"{% endif %}>
+            <td><div class="fw-semibold">{{ _(severity_labels[severity]) }}</div>{{ badges(rule, _("no rule (no notification)")) }}</td>
+            {{ cells(rule) }}
+            {{ row_actions(rule, "rule-dialog-base-" ~ severity, "delete_base", "severity", severity) }}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table></ui-table>
+  </ui-card>
+
+  {% for group in matrix.sources %}
+    <ui-card class="d-block" heading="{{ group.source }}" icon="funnel" collapsible{% if not group.rules %} collapsed{% endif %}
+             data-matrix-source="{{ group.source }}">
+      <ui-badge slot="header" variant="secondary">{{ ngettext("%(num)s rule", "%(num)s rules", group.rules) }}</ui-badge>
+      <ui-table size="sm" valign="middle" responsive hover><table class="mb-0">
+        {{ head_row(_("Type")) }}
+        <tbody>
+          {% for row in group.rows %}
+            <tr data-matrix-row="{{ row.key }}"{% if row.rule %} data-rule="{{ row.rule.id }}"{% endif %}>
+              <td><div>{% if row.type %}{{ row.type }}{% else %}<em>{{ _("every type") }}</em>{% endif %}</div>{{ badges(row.rule, _("as by severity")) }}</td>
+              {{ cells(row.rule) }}
+              {{ row_actions(row.rule, "rule-dialog-" ~ row.rule.id if row.rule else "rule-dialog-new", "delete_rule", "id",
+                             row.rule.id if row.rule else "", "" if row.rule else row.key) }}
+            </tr>
+            {% for rule in row.more %}
+              <tr data-matrix-more="{{ row.key }}" data-rule="{{ rule.id }}">
+                <td class="ps-4"><div class="small">↳ {{ ([_("subject «%(text)s»", text=rule.subject) if rule.subject else "",
+                  _(severity_labels[rule.severity]) if rule.severity else ""] | select | join(" · ")) or _("with conditions") }}</div>{{ badges(rule, "") }}</td>
+                {{ cells(rule) }}
+                {{ row_actions(rule, "rule-dialog-" ~ rule.id, "delete_rule", "id", rule.id) }}
+              </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table></ui-table>
+    </ui-card>
+  {% endfor %}
+
+  {% if matrix.other %}
+    <ui-card class="d-block" heading="{{ _('Other rules') }}" icon="funnel">
+      <ui-table size="sm" valign="middle" responsive hover><table class="mb-0">
+        {{ head_row(_("Rule")) }}
+        <tbody>
+          {% for rule in matrix.other %}
+            <tr data-matrix-other data-rule="{{ rule.id }}">
+              <td>{{ [rule.type] | select | join(" · ") or _("Any") }}{% if rule.subject %} · {{ _("subject «%(text)s»", text=rule.subject) }}{% endif %}
+                {% if rule.severity %}· {{ _(severity_labels[rule.severity]) }}{% endif %}{{ badges(rule, "") }}</td>
+              {{ cells(rule) }}
+              {{ row_actions(rule, "rule-dialog-" ~ rule.id, "delete_rule", "id", rule.id) }}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table></ui-table>
+    </ui-card>
+  {% endif %}
+
+  <div class="d-flex justify-content-end">
+    <ui-button size="sm" variant="primary" data-bs-toggle="dialog" data-bs-target="#rule-dialog-new" data-add-exception>
+      {{ icon("plus") }} {{ _("Add a rule") }}</ui-button>
+  </div>
 </div>
+
+{% for severity, rule in matrix.base %}
+  {{ rule_dialog("rule-dialog-base-" ~ severity, _("Rule for «%(severity)s»", severity=_(severity_labels[severity])), rule, severity) }}
+{% endfor %}
+{% for rule in exceptions %}
+  {{ rule_dialog("rule-dialog-" ~ rule.id, _("Rule for %(kind)s", kind=([rule.source, rule.type] | select | join(" · ") or _("Any"))), rule) }}
+{% endfor %}
+{{ rule_dialog("rule-dialog-new", _("Add a rule")) }}

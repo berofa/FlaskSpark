@@ -11,6 +11,8 @@ POST /profile/notifications     {action, …} -> {message} or {error} (400; 404 
     delete_base {severity}                               throttle_minutes}
     save_rule {id?, kind ("source|type" or "source|"), subject, severity, channels, days, start, end, resolved,
                throttle_minutes, enabled}                delete_rule {id}
+    set_channels {id | severity | kind, channels}: only the channels of a rule (a cell of the matrix, #9); without
+               a rule for that severity or kind a new one with the defaults
     enable_webpush {subscription, name}                  disable_webpush {endpoint (the hash of the device)}
   every rule also takes: outside ("drop" | "collect"), digest_time, conditions (["provider:value", …]) and per action
   `action_mode.<name>` (auto | button | off), `action_days.<name>`, `action_start.<name>`, `action_end.<name>` (or
@@ -108,6 +110,38 @@ def _split_kind(value) -> tuple[str | None, str | None]:
     return source.strip() or None, type_.strip() or None
 
 
+def _simple(rule) -> bool:
+    """A rule that is just «this type, these channels»: no subject, no severity, no condition (one row of the
+    matrix); its window, summary and actions may be anything (the dialog)."""
+    return not (rule.subject or rule.severity or rule.conditions)
+
+
+def matrix(rules, found) -> dict:
+    """The tab «Rules» as a matrix (#9): base rules per severity, then per source a row for «every type» and one per
+    type (the types of the log the user may see, `found` [(source, type)], and those the rules name). A row holds the
+    simple rule of its (source, type) (_simple, the first by id) or None, and the other rules of it (a subject, a
+    severity or conditions: rows of their own below). Rules without a source (a subject or type only) come last.
+
+    {"base": [(severity, rule | None)], "sources": [{"source", "rows": [{"key", "source", "type", "rule", "more"}]}],
+     "other": [rule]}"""
+    base = {severity: next((r for r in rules if r.is_base and r.severity == severity), None)
+            for severity in subscriptions.BASE_SEVERITIES}
+    exceptions = sorted((r for r in rules if not r.is_base), key=lambda r: r.id)
+    pairs = {(source, type_) for source, type_ in found}
+    pairs |= {(r.source, r.type) for r in exceptions if r.source and r.type}
+    sources = sorted({source for source, _type in pairs} | {r.source for r in exceptions if r.source})
+    groups = []
+    for source in sources:
+        rows = []
+        for type_ in [None] + sorted(t for s_, t in pairs if s_ == source):
+            mine = [r for r in exceptions if r.source == source and r.type == type_]
+            simple = next((r for r in mine if _simple(r)), None)
+            rows.append({"key": f"{source}|{type_ or ''}", "source": source, "type": type_, "rule": simple,
+                         "more": [r for r in mine if r is not simple]})
+        groups.append({"source": source, "rows": rows, "rules": sum(bool(r["rule"]) + len(r["more"]) for r in rows)})
+    return {"base": list(base.items()), "sources": groups, "other": [r for r in exceptions if not r.source]}
+
+
 def page_context(cfg=None) -> dict:
     """What the tabs «Channels» and «Rules» of the profile show (flaskspark/profile.html): the signed-in user's
     channels, the kinds to add, the base rules, the exceptions and what their forms offer."""
@@ -126,8 +160,10 @@ def page_context(cfg=None) -> dict:
         options.append((f"{source}|", gettext("%(source)s (every type)", source=source)))
         options += [(f"{s}|{t}", f"{s} · {t}") for s, t in found if s == source]
     names = {c["id"]: c["name"] for c in mine}
+    table = matrix(rules, found)
     providers = [(p.key, p.label, p.choices(cfg)) for p in condition_providers.providers().values()]
     return {"channels": mine, "kinds": kinds, "base": base, "exceptions": exceptions, "kind_options": options,
+            "matrix": table,
             "severity_labels": SEVERITY_LABELS, "day_labels": DAY_LABELS, "cfg": cfg, "providers": providers,
             "known_actions": event_actions.registered(), "mode_labels": MODE_LABELS,
             "webpush_key": _webpush_key(kinds),
@@ -236,6 +272,38 @@ class NotificationsPageView(FlaskSparkMethodView):
         if not (source or type_ or str(body.get("subject") or "").strip()):
             return _fail(gettext("An exception needs a type, a source or a subject."))
         subscriptions.save_rule(uid, data, rule_id=body.get("id") or None)
+        return jsonify({"message": gettext("Rule saved.")})
+
+    def _do_set_channels(self, uid, body, cfg):
+        """A cell of the matrix: only the channels of the rule change (its window, summary, conditions and actions
+        stay); a severity or a kind without a rule gets a new one with the defaults."""
+        channels = body.get("channels") or []
+        rules = subscriptions.rules_of(uid)
+        if body.get("id"):
+            current = next((r for r in rules if str(r.id) == str(body.get("id"))), None)
+            if current is None:
+                raise subscriptions.NotFound(N_("Unknown rule."))
+        elif body.get("severity"):
+            severity = str(body.get("severity"))
+            if severity not in subscriptions.BASE_SEVERITIES:
+                return _fail(gettext("Unknown severity."))
+            current = next((r for r in rules if r.is_base and r.severity == severity), None)
+            if current is None:
+                subscriptions.save_rule(uid, {"severity": severity, "channels": channels})
+                return jsonify({"message": gettext("Rule saved.")})
+        else:
+            source, type_ = _split_kind(body.get("kind"))
+            if not (source or type_):
+                return _fail(gettext("An exception needs a type, a source or a subject."))
+            current = next((r for r in rules if r.source == source and r.type == type_ and _simple(r)), None)
+            if current is None:
+                subscriptions.save_rule(uid, {"source": source, "type": type_, "channels": channels})
+                return jsonify({"message": gettext("Rule saved.")})
+        data = {key: getattr(current, key) for key in ("severity", "source", "type", "subject", "days", "start", "end",
+                                                       "resolved", "throttle_minutes", "enabled", "outside",
+                                                       "digest_time", "actions")}
+        data["conditions"] = [f"{c['provider']}:{c['value']}" for c in current.conditions]
+        subscriptions.save_rule(uid, {**data, "channels": channels}, rule_id=current.id)
         return jsonify({"message": gettext("Rule saved.")})
 
     def _do_delete_rule(self, uid, body, cfg):

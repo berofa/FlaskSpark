@@ -1992,3 +1992,50 @@ msgstr ""
 
 msgid "Where your notifications go. Which events go to which channel, the tab «Rules» decides."
 msgstr ""
+
+msgid "Add a rule"
+msgstr ""
+
+msgid "Rule"
+msgstr ""
+
+msgid "Rule for %(kind)s"
+msgstr ""
+
+msgid "Rule for «%(severity)s»"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "What reaches you per severity, unless a rule of a source below says otherwise."
+msgstr ""
+
+msgid "Which events reach you over which channel. A ticked box is saved at once; time window, summary, conditions and actions are under «Details». Without a rule you get no notification; the events are always in the event log."
+msgstr ""
+
+msgid "also resolved"
+msgstr ""
+
+msgid "as by severity"
+msgstr ""
+
+msgid "every type"
+msgstr ""
+
+msgid "time window"
+msgstr ""
+
+msgid "%(num)s rule"
+msgid_plural "%(num)s rules"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Remove the rule"
+msgstr ""
+
+msgid "Other rules"
+msgstr ""
+
+msgid "with conditions"
+msgstr ""

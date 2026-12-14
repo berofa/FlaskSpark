@@ -1,15 +1,23 @@
 /**
- * The profile's tabs «Channels» and «Rules» (flaskspark/profile-channels.html, profile-rules.html): their forms post JSON with an «action» and refresh the page
- * (<form data-fetch>, flaskspark/forms.js); a form with data-confirm asks first.
+ * The profile's tabs «Channels» and «Rules» (flaskspark/profile-channels.html, profile-rules.html): their forms post
+ * JSON with an «action» and refresh the page (<form data-fetch>, flaskspark/forms.js); a form with data-confirm asks
+ * first.
+ *
+ * The matrix of the rules (#9): a ticked or cleared cell ([data-matrix-cell] in a row [data-matrix-base], [data-matrix-row],
+ * [data-matrix-more] or [data-matrix-other]) posts the row's channels at once (action set_channels with the row's rule
+ * id, else its severity or kind) and refreshes the page; on an error the box goes back. «Details» of a row without a
+ * rule ([data-preset-kind]) opens the dialog of a new rule with that type chosen.
  *
  * Browser push ([data-webpush], flaskspark/notify-webpush.html): «Enable on this device» registers the service worker
  * (data-sw, default /sw.js), asks for the permission, subscribes with the application's key (data-key) and posts the
  * subscription (action enable_webpush, named after the browser and system); «Disable on this device» unsubscribes and
  * removes the device's channel (disable_webpush). The row of this device's channel gets its badge [data-this-device].
  */
-import { submitForm } from "flaskspark/forms.js";
+import { refreshPage, submitForm } from "flaskspark/forms.js";
+import { listenEverywhere } from "flaskspark/shadow-events.js";
+import { notice, request } from "flaskspark/ui.js";
 
-document.addEventListener(
+listenEverywhere(
   "submit",
   (event) => {
     const form = event.target;
@@ -21,6 +29,43 @@ document.addEventListener(
   },
   true,
 );
+
+// --- the matrix of the rules ---------------------------------------------------------------------------------------
+const ROW = "[data-matrix-base], [data-matrix-row], [data-matrix-more], [data-matrix-other]";
+
+/** What set_channels needs to find the row's rule: its id, else the severity (base) or the kind (source|type). */
+export function rowTarget(row) {
+  if (row.dataset.rule) return { id: row.dataset.rule };
+  if (row.dataset.matrixBase) return { severity: row.dataset.matrixBase };
+  return { kind: row.dataset.matrixRow || "" };
+}
+
+listenEverywhere("change", async (event) => {
+  const cell = event.target instanceof Element ? event.target.closest("[data-matrix-cell]") : null;
+  const row = cell?.closest(ROW);
+  if (!row) return;
+  const url = document.querySelector("[data-notifications-rules]")?.dataset.url || location.href; // row: in a ui-table
+  const channels = [...row.querySelectorAll("[data-matrix-cell]")].filter((box) => box.checked).map((box) => box.value);
+  row.querySelectorAll("[data-matrix-cell]").forEach((box) => box.setAttribute("disabled", ""));
+  try {
+    const answer = await request(url, "POST", { action: "set_channels", ...rowTarget(row), channels: ["", ...channels] });
+    if (answer?.message) notice(answer.message);
+    await refreshPage();
+  } catch (error) {
+    cell.checked = !cell.checked;
+    notice(error?.message || String(error), "danger");
+  } finally {
+    row.querySelectorAll("[data-matrix-cell]").forEach((box) => box.removeAttribute("disabled"));
+  }
+});
+
+document.addEventListener("click", (event) => {
+  // composedPath: a button in a <ui-table> is retargeted to the table at the document
+  const button = event.composedPath().find((el) => el instanceof Element && el.matches("[data-preset-kind], [data-add-exception]"));
+  if (!button) return;
+  const select = document.querySelector("#rule-dialog-new [data-kind-select]");
+  if (select) select.value = button.dataset.presetKind || "";
+});
 
 // --- browser push ------------------------------------------------------------------------------------------------------
 const supported = () =>

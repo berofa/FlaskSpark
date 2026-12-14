@@ -12,13 +12,15 @@
  *   form; in a <ui-dialog> it closes after success and an error shows inside the dialog above the form, elsewhere as
  *   a toast; then the page's content again from the server, only what changed (data-no-refresh: not). Returns the
  *   answer, or null on failure.
- * - <form data-fetch>: submitForm() on submit, for every such form of the page (this module only has to be loaded).
+ * - <form data-fetch>: submitForm() on submit, for every such form of the page (this module only has to be loaded),
+ *   also in the rows of a <ui-table> (flaskspark/shadow-events.js).
  * - refreshPage(selector = "main"): the content of `selector` as the server renders the page now (morph: no reload,
  *   no flicker, focus and scroll positions stay).
  */
 import { morph } from "webcomponents/core/morph.js";
 import { notice, request } from "flaskspark/ui.js";
 import { preload, t } from "flaskspark/i18n.js";
+import { listenEverywhere } from "flaskspark/shadow-events.js";
 
 preload(["Saved"]);
 
@@ -95,7 +97,7 @@ export async function submitForm(form, options = {}) {
 
 if (typeof document !== "undefined" && !document.documentElement.dataset.fetchForms) {
   document.documentElement.dataset.fetchForms = "1";
-  document.addEventListener("submit", (event) => {
+  listenEverywhere("submit", (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || !form.hasAttribute("data-fetch")) return;
     event.preventDefault();

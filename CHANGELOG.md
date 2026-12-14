@@ -9,6 +9,14 @@ All notable changes to this project are documented in this file.
   «Accounts», «Channels», «Rules» and a tab per section the modules add (`PAGE_SECTIONS["profile"]`; `Section` takes
   an optional `label`, default the module's `LABEL`; `module.page_section_entries()`). Channels are added
   and edited in a dialog. `/profile/notifications` leads to the tab «Channels»; its POST API is unchanged.
+- The tab «Rules» is a matrix per source (a row per type, a column per channel; a ticked box is saved at once, new
+  action `set_channels`), the rest of a rule in a dialog «Details» (#9).
+
+### Fixed
+- Forms (`<form data-fetch>`), fields and `data-bs-toggle` triggers in the rows of a `<ui-table>` work: the table moves
+  its rows into its shadow tree, where `submit` and `change` stop and a click is retargeted (e.g. «Send test» of a
+  channel posted the page natively). New `flaskspark/shadow-events.js` (`listenEverywhere()`); `triggers.js`
+  finds the trigger through `composedPath()` (`findTrigger()`).
 
 ## [1.5.0] - 2026-12-13
 
