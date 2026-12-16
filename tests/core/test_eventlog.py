@@ -179,13 +179,15 @@ def test_the_subject_is_named_once_and_urls_without_scheme():
         assert render.render(other, "ntfy", locale="en").title == "Alertmanager: web: Website down"
         short = Event(source="monitor", type="t", subject="web", title="website slow")
         assert render.render(short, "ntfy", locale="en").title == "Monitor: web: website slow"
+        job = Event(source="homelab", type="job.run", subject="homelab-update", title="Homelab-Update failed")
+        assert render.render(job, "ntfy", locale="en").title == "Homelab-Update failed"
     finally:
         render._source_labels.clear()
 
 
 def test_texts_are_translated(log):
     event = Event(source="backup", type="failed", title="Resolved: %(title)s", params={"title": "Backup"})
-    assert render.render(event, "text", locale="de").title == "Backup: Behoben: Backup"
+    assert render.render(event, "text", locale="de").title == "Behoben: Backup"
 
 
 def test_long_texts_are_cut_within_the_limit():

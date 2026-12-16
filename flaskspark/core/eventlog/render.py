@@ -3,8 +3,9 @@ buttons of a message, the same way everywhere, within the limits of the channel.
 
     msg = render.render(event, "ntfy", action_url=lambda token: f"https://app.example/api/eventlog/action/{token}")
 
-- Title: "<Source>: <subject>: <title>" (without a subject, or when the title names it already, "<Source>: <title>");
-  URLs without "http(s)://"; resolved: "Resolved: …".
+- Title: "<Source>: <subject>: <title>"; the source and the subject only when the title does not name them already
+  ("Homelab-Update failed", not "Homelab: homelab-update: Homelab-Update failed"); URLs without "http(s)://";
+  resolved: "Resolved: …".
 - Text: the summary, then the details as "label: value" lines, a line for repeats ("3 times since 14:02").
 - Severity -> priority (ntfy's 1 ... 5) and a tag (an emoji name).
 - Buttons: one per action with a signed link (flaskspark.core.eventlog.actions), when action_url is given and the key
@@ -99,15 +100,18 @@ def _source_name(source: str, locale: str | None) -> str:
     return _tr(label, locale) if label else source[:1].upper() + source[1:]
 
 
-def _names(text: str, subject: str) -> bool:
-    return re.search(rf"(?<![\w.-]){re.escape(subject)}(?![\w.-])", text) is not None
+def _names(text: str, name: str, inside: str = ".-") -> bool:
+    """Whether `text` names `name` as a word of its own (any case); `inside`: characters that continue a word."""
+    chars = re.escape(inside)
+    return re.search(rf"(?<![\w{chars}]){re.escape(name)}(?![\w{chars}])", text, re.IGNORECASE) is not None
 
 
 def title_of(event: Event, locale: str | None = None) -> str:
     source = _source_name(event.source, locale)
     title = plain(_tr(event.title, locale, event.params))
     subject = plain(event.subject or "")
-    head = f"{source}: {subject}: {title}" if subject and not _names(title, subject) else f"{source}: {title}"
+    head = f"{subject}: {title}" if subject and not _names(title, subject) else title
+    head = head if _names(title, source, inside="") else f"{source}: {head}"
     return _tr(N_("Resolved: %(title)s"), locale, {"title": head}) if event.status == RESOLVED else head
 
 

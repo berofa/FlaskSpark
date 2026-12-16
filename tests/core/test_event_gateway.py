@@ -131,7 +131,7 @@ def test_run_texts_are_translated_where_they_are_shown():
         msg = eventclient.run_event("backup", "backup.run", result, name="Backup")
         event = Event(**{k: msg[k] for k in ("source", "type", "title", "severity", "summary", "params", "details")})
         shown = render.render(event, "text", locale="de")
-        assert shown.title == "Backup: Backup fehlgeschlagen"
+        assert shown.title == "Backup fehlgeschlagen"
         assert "Exit-Code 2 nach 1 min 15 s." in shown.text and "Befehl: backup" in shown.text
     finally:
         i18n.reset()
