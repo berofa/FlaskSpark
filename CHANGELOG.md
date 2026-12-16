@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-16
+
 ### Added
 - The guardian's findings are events of the source `guardian` (#12): the users' rules, maintenance, the event page and the
   event log's «resolved» apply. Only the emergency way (NATS, the notification queue, the notifications service, the
@@ -33,6 +35,10 @@ All notable changes to this project are documented in this file.
   and edited in a dialog. `/profile/notifications` leads to the tab «Channels»; its POST API is unchanged.
 - The tab «Rules» is a matrix per source (a row per type, a column per channel; a ticked box is saved at once, new
   action `set_channels`), the rest of a rule in a dialog «Details» (#9).
+- Event titles read «Source: subject: title» instead of «[source] subject: title»: the source capitalised (or its
+  `source_label`), source and subject left out when the title names them already (e.g. «Homelab-Update failed»),
+  URLs without `http(s)://`. Alertmanager events have no links any more (Prometheus and Alertmanager are internal)
+  and leave out the labels that only repeat the subject (e.g. `instance`, `target`).
 
 ### Fixed
 - Forms (`<form data-fetch>`), fields and `data-bs-toggle` triggers in the rows of a `<ui-table>` work: the table moves
