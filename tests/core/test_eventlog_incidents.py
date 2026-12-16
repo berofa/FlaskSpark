@@ -121,13 +121,13 @@ def test_a_failing_provider_keeps_what_it_said(fake):
 def test_critical_at_once_and_related_events_become_sub_events(graph):
     n = notifier()
     root = n.report(ev("node1", eventlog.CRITICAL)).event
-    assert fake_titles() == ["[monitor] node1: Not reachable"]
+    assert fake_titles() == ["Monitor: node1: Not reachable"]
     n.report(ev("web1", eventlog.CRITICAL))
     n.report(ev("app"))
     assert len(fake_titles()) == 1  # no message of their own
     assert sorted(e.subject for e in eventlog.children(root.id)) == ["app", "web1"]
     n.report(ev("printer"))  # not in the topology: at once, as before
-    assert fake_titles()[-1] == "[monitor] printer: Not reachable"
+    assert fake_titles()[-1] == "Monitor: printer: Not reachable"
 
 
 def fake_titles():
@@ -143,7 +143,7 @@ def test_warnings_wait_for_the_window_and_go_out_as_one(graph):
     assert incidents.tick(n, now=t + 60)["sent"] == 0
     assert incidents.tick(n, now=t + 121)["sent"] == 1
     entry = channels._kinds["fake"].build(None).entries[0]
-    assert entry["title"] == "[monitor] web1: Not reachable" and "Affected: 1 (app)" in entry["message"]
+    assert entry["title"] == "Monitor: web1: Not reachable" and "Affected: 1 (app)" in entry["message"]
 
 
 def test_a_critical_event_in_an_open_window_sends_at_once(graph):
@@ -153,7 +153,7 @@ def test_a_critical_event_in_an_open_window_sends_at_once(graph):
     n.report(ev("app", eventlog.CRITICAL, ts=t + 1))
     assert incidents.tick(n, now=t + 2)["sent"] == 1  # the next round, not after the window
     n.report(ev("db1", ts=t + 3))
-    assert fake_titles() == ["[monitor] web1: Not reachable"]
+    assert fake_titles() == ["Monitor: web1: Not reachable"]
 
 
 def test_the_node_takes_over_its_waiting_guests(graph):
@@ -162,7 +162,7 @@ def test_the_node_takes_over_its_waiting_guests(graph):
     first = n.report(ev("web1", ts=t)).event
     n.report(ev("db1", ts=t + 1))
     node = n.report(ev("node1", eventlog.CRITICAL, ts=t + 2)).event
-    assert fake_titles() == ["[monitor] node1: Not reachable"]
+    assert fake_titles() == ["Monitor: node1: Not reachable"]
     assert "Affected: 2 (db1, web1)" in channels._kinds["fake"].build(None).entries[0]["message"]
     assert eventlog.get(first.id).parent_id == node.id
     assert incidents.tick(n, now=t + 200)["sent"] == 0  # the guests no longer wait
@@ -194,7 +194,7 @@ def test_resolved_only_after_the_checks_pass(graph):
     n.resolve("monitor", "down:web1")
     assert len(fake_titles()) == 1  # not yet
     assert incidents.tick(n, now=t + 61)["partly"] == 1
-    assert fake_titles()[-1] == "[monitor] web1: Partly resolved: web1"
+    assert fake_titles()[-1] == "Monitor: Partly resolved: web1"
     assert "Not yet: web1" in channels._kinds["fake"].build(None).entries[-1]["message"]
     assert incidents.tick(n, now=t + 122)["partly"] == 0  # told once
     up["web1"] = True
@@ -234,7 +234,7 @@ def test_maintenance_holds_and_what_is_still_open_comes_afterwards(graph):
     assert fake_titles() == []
     assert incidents.tick(n, now=t + 60)["released"] == 0
     assert incidents.tick(n, now=t + 31 * 60)["released"] == 1  # web1 still down; db1 came back meanwhile
-    assert fake_titles() == ["[monitor] web1: Not reachable"]
+    assert fake_titles() == ["Monitor: web1: Not reachable"]
     logged = [e.title for e in eventlog.query(source=maintenance.SOURCE)]
     assert logged == ["Maintenance of %(subject)s: %(minutes)s min"]
 

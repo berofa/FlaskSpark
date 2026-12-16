@@ -3,7 +3,8 @@ buttons of a message, the same way everywhere, within the limits of the channel.
 
     msg = render.render(event, "ntfy", action_url=lambda token: f"https://app.example/api/eventlog/action/{token}")
 
-- Title: "[<source>] <subject>: <title>" (without a subject "[<source>] <title>"); resolved: "Resolved: …".
+- Title: "<Source>: <subject>: <title>" (without a subject, or when the title names it already, "<Source>: <title>");
+  URLs without "http(s)://"; resolved: "Resolved: …".
 - Text: the summary, then the details as "label: value" lines, a line for repeats ("3 times since 14:02").
 - Severity -> priority (ntfy's 1 ... 5) and a tag (an emoji name).
 - Buttons: one per action with a signed link (flaskspark.core.eventlog.actions), when action_url is given and the key
@@ -17,6 +18,7 @@ A module adds a kind with register(kind, limits) or a renderer of its own with r
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -84,10 +86,28 @@ def clock(ts: float, now: float | None = None) -> str:
     return dt.strftime("%H:%M") if dt.date() == today.date() else dt.strftime("%Y-%m-%d %H:%M")
 
 
+_SCHEME = re.compile(r"\bhttps?://")
+
+
+def plain(text: str) -> str:
+    """A text for reading: URLs without their scheme ("https://n8n.example.org/" -> "n8n.example.org")."""
+    return re.sub(r"(?<=[\w.-])/(?=\s|$)", "", _SCHEME.sub("", text))
+
+
+def _source_name(source: str, locale: str | None) -> str:
+    label = _source_labels.get(source)
+    return _tr(label, locale) if label else source[:1].upper() + source[1:]
+
+
+def _names(text: str, subject: str) -> bool:
+    return re.search(rf"(?<![\w.-]){re.escape(subject)}(?![\w.-])", text) is not None
+
+
 def title_of(event: Event, locale: str | None = None) -> str:
-    source = _tr(_source_labels.get(event.source, event.source), locale)
-    title = _tr(event.title, locale, event.params)
-    head = f"[{source}] {event.subject}: {title}" if event.subject else f"[{source}] {title}"
+    source = _source_name(event.source, locale)
+    title = plain(_tr(event.title, locale, event.params))
+    subject = plain(event.subject or "")
+    head = f"{source}: {subject}: {title}" if subject and not _names(title, subject) else f"{source}: {title}"
     return _tr(N_("Resolved: %(title)s"), locale, {"title": head}) if event.status == RESOLVED else head
 
 

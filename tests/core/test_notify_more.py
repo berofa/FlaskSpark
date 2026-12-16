@@ -261,8 +261,8 @@ def test_outside_the_window_collect_and_send_one_summary_at_the_digest_time(fake
     ((to, entry),) = sent
     assert to == channel_id and entry["title"] == "Summary: 2 events" and entry["category"] == digest.CATEGORY
     lines = entry["message"].splitlines()
-    assert lines[0].endswith("[monitor] web-1: Host not reachable (resolved)")
-    assert lines[1].endswith("[monitor] web-2: Host not reachable") and "(resolved)" not in lines[1]
+    assert lines[0].endswith("Monitor: web-1: Host not reachable (resolved)")
+    assert lines[1].endswith("Monitor: web-2: Host not reachable") and "(resolved)" not in lines[1]
     assert entry["priority"] == 4 and digest.pending() == []
 
 

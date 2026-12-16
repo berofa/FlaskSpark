@@ -131,7 +131,7 @@ def test_run_texts_are_translated_where_they_are_shown():
         msg = eventclient.run_event("backup", "backup.run", result, name="Backup")
         event = Event(**{k: msg[k] for k in ("source", "type", "title", "severity", "summary", "params", "details")})
         shown = render.render(event, "text", locale="de")
-        assert shown.title == "[backup] Backup fehlgeschlagen"
+        assert shown.title == "Backup: Backup fehlgeschlagen"
         assert "Exit-Code 2 nach 1 min 15 s." in shown.text and "Befehl: backup" in shown.text
     finally:
         i18n.reset()
@@ -189,8 +189,8 @@ def test_alertmanager_alerts_become_events_by_fingerprint():
     assert firing["key"] == "a1b2c3d4e5f60718" and firing["severity"] == "critical" and not firing["resolve"]
     assert firing["title"] == "Host web-1 is down" and firing["summary"] == "No scrape for 5 minutes."
     assert firing["type"] == "HostDown" and firing["subject"] == "web-1:9100"
-    assert ["instance", "web-1:9100"] in firing["details"] and ["job", "node"] in firing["details"]
-    assert firing["links"][0] == ["Source", "http://prometheus.example/graph?g0.expr=up"]
+    assert firing["details"] == [["job", "node"]]  # instance = the subject: not repeated
+    assert firing["links"] == []  # Prometheus and Alertmanager are internal: no links in the message
     assert firing["ts"] == pytest.approx(1796119200.123456)
     assert resolved["resolve"] and resolved["key"] == "ffeeddccbbaa0099" and resolved["severity"] == "warning"
     assert resolved["title"] == "DiskFull" and resolved["ts"] == pytest.approx(1796117400.0)
@@ -346,11 +346,20 @@ def sender(tmp_path, healthy=True, ntfy_fail=False, mail_fail=False, language="e
     return EmergencySender(cfg, ntfy=ntfy, mail=mail, healthy=lambda: healthy), ntfy, mail
 
 
+def test_alertmanager_details_leave_out_labels_that_repeat_the_subject():
+    body = {"status": "firing", "alerts": [{"status": "firing", "fingerprint": "f1", "labels": {
+        "alertname": "WebsiteDown", "severity": "warning", "instance": "https://n8n.example.org",
+        "target": "https://n8n.example.org/", "object": "n8n.example.org", "job": "blackbox_http", "kind": "website"},
+        "annotations": {"summary": "https://n8n.example.org not reachable"}}]}
+    [event] = adapters.alertmanager(body, "alertmanager")
+    assert event["details"] == [["job", "blackbox_http"], ["kind", "website"]] and event["links"] == []
+
+
 def test_the_emergency_path_prefers_a_healthy_ntfy_then_mail(tmp_path):
     s, ntfy, mail = sender(tmp_path)
     assert s.send(critical(), 400) == "ntfy" and not mail.entries
     entry = ntfy.entries[0]
-    assert entry["title"] == "[alertmanager] web-1: Host web-1 is down" and entry["priority"] == 5
+    assert entry["title"] == "Alertmanager: Host web-1 is down" and entry["priority"] == 5
     assert "sos" in entry["tags"] and entry["message"].startswith("No scrape for 5 minutes.")
     assert entry["message"].endswith("has not processed this event for 7 minutes.")
     s, ntfy, mail = sender(tmp_path, healthy=False)

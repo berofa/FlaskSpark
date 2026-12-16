@@ -77,10 +77,11 @@ def alertmanager(body, source: str) -> list[dict]:
         key = alert.get("fingerprint") or hashlib.sha1(
             json.dumps(labels, sort_keys=True).encode()).hexdigest()[:16]
         subject = labels.get("instance") or labels.get("job") or ""
-        links = [["Source", alert["generatorURL"]]] if alert.get("generatorURL") else []
-        if body.get("externalURL"):
-            links.append(["Alertmanager", body["externalURL"]])
-        details = [[k, v] for k, v in sorted(labels.items()) if k not in HIDDEN_LABELS]
+        links = []  # generatorURL / externalURL point to Prometheus and Alertmanager at home: of no use in a message
+        named = re.sub(r"^https?://|/$", "", subject)
+        # labels that only repeat the subject (instance, target, object of a website check) are left out
+        details = [[k, v] for k, v in sorted(labels.items())
+                   if k not in HIDDEN_LABELS and re.sub(r"^https?://|/$", "", v) != named]
         data = {"labels": labels, "annotations": notes, "starts_at": alert.get("startsAt"),
                 "ends_at": alert.get("endsAt"), "receiver": body.get("receiver")}
         resolved = str(alert.get("status") or body.get("status") or "").lower() == "resolved"
