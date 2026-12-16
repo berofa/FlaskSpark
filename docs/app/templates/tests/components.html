@@ -1237,9 +1237,13 @@
       check("the More toggle opens the menu", await waitFor(() => no.querySelector(".nav-overflow-menu").classList.contains("show")));
       document.body.click();
       $("#no-box").style.width = "2400px";
+      // Headless virtual time renders no frames, so the ResizeObserver may not report the new width in time
+      // (flaskspark#13): update() computes the same.
+      const { plainNavOverflow } = await import("{{ webcomponents_url('modules/bootstrap/nav-overflow.js') }}");
+      plainNavOverflow(no).update();
       check("wide wrapper: everything back, More hidden", await waitFor(() => hiddenItems().length === 0
         && no.querySelector(".nav-overflow-item").classList.contains("d-none")
-        && no.querySelector(".nav-item:nth-child(2) > .menu")?.textContent === "S1"));
+        && no.querySelector(".nav-item:nth-child(2) > .menu")?.textContent === "S1"), `hidden: ${hiddenItems().length}`);
 
       // Spinner, placeholder, progress.
       const spBorder = inner($("#sp-border"), ".spinner-border");
