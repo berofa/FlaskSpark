@@ -16,6 +16,7 @@ NATS_URL (e.g. a cluster).
 
 systemd: as a unit with Type=notify (and WatchdogSec=) the supervisor reports READY once every child started and
 WATCHDOG while its loop runs; the children never see NOTIFY_SOCKET (only the supervisor talks to systemd).
+Give the unit KillMode=mixed, so that only the supervisor gets SIGTERM and stops the children in its order.
 """
 
 from __future__ import annotations

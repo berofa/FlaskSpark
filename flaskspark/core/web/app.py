@@ -10,6 +10,7 @@ modules' CSS and JS are plain files, served versioned (webcomponents.delivery) a
 
 from __future__ import annotations
 
+import atexit
 import logging
 import os
 import sys
@@ -292,7 +293,10 @@ def start_modules() -> None:
     events.init("web")
     from flaskspark.core import directory
 
-    directory.Beacon("web").start()  # the web app's heartbeats in the service directory
+    beacon = directory.Beacon("web").start()  # the web app's heartbeats in the service directory
+    # gunicorn ends the worker with sys.exit: leave the directory then, or the old instance stays "alive" (with its
+    # old start) until its heartbeat goes stale
+    atexit.register(beacon.stop)
     cfg = _config.load()
     for module in _modules.load(cfg):
         module.start_web(cfg)

@@ -7,6 +7,14 @@ All notable changes to this project are documented in this file.
 ### Changed
 - Event messages of a job's run (`job.run`) without the line "Concerns: <job>": the subject is only the job's name.
 
+### Fixed
+- The web app leaves the service directory when its process ends: `status` no longer shows the old instance's start
+  for up to 35 s after a restart.
+
+### Documentation
+- systemd unit of the supervisor (`<app> run`): `KillMode=mixed`, so that the services stop before the embedded
+  NATS and leave the service directory (else `status` shows the old start for up to 35 s after a restart).
+
 ## [1.6.1] - 2026-12-18
 
 ### Changed

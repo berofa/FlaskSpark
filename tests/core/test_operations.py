@@ -87,6 +87,37 @@ def test_beacon_without_a_connection_never_raises():
     beacon.stop()
 
 
+def test_the_web_process_leaves_the_directory_at_exit(monkeypatch):
+    # gunicorn ends the worker with sys.exit: without beacon.stop at exit the old instance stays "alive" with its old
+    # start until its heartbeat goes stale, and `status` shows its age after a restart
+    import atexit
+
+    from flaskspark.core import events, modules
+    from flaskspark.core.web import app as web_app
+
+    started, registered = [], []
+
+    class FakeBeacon:
+        def __init__(self, service, *args, **kwargs):
+            self.service = service
+
+        def start(self):
+            started.append(self)
+            return self
+
+        def stop(self, timeout=3.0):
+            pass
+
+    monkeypatch.setattr(events, "init", lambda *a, **k: None)
+    monkeypatch.setattr(directory, "Beacon", FakeBeacon)
+    monkeypatch.setattr(config, "load", lambda: Config({}))
+    monkeypatch.setattr(modules, "load", lambda cfg: [])
+    monkeypatch.setattr(atexit, "register", lambda fn, *a, **k: registered.append(fn) or fn)
+    web_app.start_modules()
+    assert [b.service for b in started] == ["web"]
+    assert started[0].stop in registered
+
+
 # --- work queue -----------------------------------------------------------------------------------------------------
 def test_job_subjects_and_retries():
     assert queue.subject("notify", 1) == "job.notify.p1"

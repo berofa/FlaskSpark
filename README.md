@@ -2015,7 +2015,7 @@ Restart=on-failure
 WantedBy=multi-user.target
 ```
 
-The same for `flaskspark-web`, `flaskspark-router` (`flaskspark service router`; it reports `READY=1` once it listens and `WATCHDOG=1` while its loop runs, NATS or not) and every other service (`myapp units` lists them). Everything in one unit instead: `ExecStart=… flaskspark run` (the supervisor), e.g. `flaskspark.service`; the services' own units then do not exist and their tiles fall back to «unknown» without NATS.
+The same for `flaskspark-web`, `flaskspark-router` (`flaskspark service router`; it reports `READY=1` once it listens and `WATCHDOG=1` while its loop runs, NATS or not) and every other service (`myapp units` lists them). Everything in one unit instead: `ExecStart=… flaskspark run` (the supervisor), e.g. `flaskspark.service`; the services' own units then do not exist and their tiles fall back to «unknown» without NATS. Give that unit `KillMode=mixed`: systemd then signals only the supervisor, which stops the router first and its embedded NATS last. With the default (`control-group`) every process gets SIGTERM at once, NATS is gone before the services leave the service directory, and `status` shows the old instances (with their old start) until their heartbeat goes stale.
 
 ### Leadership
 A service with several instances whose work must not run twice takes the lead over a NATS key-value bucket (`flaskspark.core.leader`):
