@@ -77,7 +77,7 @@ def test_the_emergency_way_stays_direct(tmp_path):
                  Finding("service:mail", WARNING, "slow", "x")]
     sent = {s["title"]: s["via"] for s in g.run_once(NOW)}
     assert sent == {"Notifications pile up": "direct", "no heartbeat": "direct", "slow": "event"}
-    assert g.notifier.sent == ["Guardian: Notifications pile up", "Guardian: no heartbeat"]
+    assert g.notifier.sent == ["Notifications pile up", "no heartbeat"]
     assert [e.key for e in reporter.reported] == ["guardian:service:mail"]
     assert is_emergency("nats:down") and is_emergency("guard:failing") and not is_emergency("nats:degraded")
     assert "notify:" in EMERGENCY
@@ -94,7 +94,7 @@ def test_without_nats_or_when_the_log_fails_everything_goes_direct(tmp_path):
     (tmp_path / "x").mkdir()
     g, check = guard(tmp_path / "x", failing)
     check.now = [Finding("service:mail", WARNING, "slow", "x")]
-    assert [s["via"] for s in g.run_once(NOW)] == ["direct"] and g.notifier.sent == ["Guardian: slow"]
+    assert [s["via"] for s in g.run_once(NOW)] == ["direct"] and g.notifier.sent == ["slow"]
 
 
 def test_without_a_reporter_as_before(tmp_path):

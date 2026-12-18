@@ -150,19 +150,34 @@ def test_old_resolved_and_keyless_events_go_active_problems_stay(log):
 def test_one_look_for_every_channel(log):
     event = eventlog.report(problem(details=[("Load", "3.5")], links=[("Status", "https://s/web")])).event
     msg = render.render(event, "ntfy", locale="en")
-    assert msg.title == "Monitor: web: Host not reachable" and msg.priority == 4 and msg.tags == ["warning"]
-    assert msg.text == "No answer for 2 minutes.\n\nLoad: 3.5" and msg.click == "https://s/web"
+    assert msg.title == "Host not reachable" and msg.priority == 4 and msg.tags == ["warning"]
+    assert msg.text == "Concerns: web\nNo answer for 2 minutes.\n\nLoad: 3.5" and msg.click == "https://s/web"
     render.source_label("monitor", "Monitoring")
+    render.subject_label("monitor", "Host")
     try:
-        assert render.render(event, "mail", locale="en").title == "Monitoring: web: Host not reachable"
+        assert render.render(event, "mail", locale="en").title == "Host not reachable"
+        assert render.render(event, "mail", locale="en").text.startswith("Host: web\n")
+        assert render.heading_of(event, locale="en") == "Monitoring: web: Host not reachable"
     finally:
         render._source_labels.clear()
+        render._subject_labels.clear()
     again = eventlog.report(problem(severity=eventlog.CRITICAL)).event
     msg = render.render(again, "text", locale="en", now=again.ts)
     assert msg.priority == 5 and msg.tags == ["rotating_light"] and "2 times since" in msg.text
     gone = eventlog.resolve("monitor", "host.down:web")
-    msg = render.render(gone, "ntfy", locale="en")
-    assert msg.title == "Resolved: Monitor: web: Host not reachable" and msg.tags == ["white_check_mark"]
+    msg = render.render(gone, "ntfy", locale="en", now=gone.resolved_ts)
+    assert msg.title == "Host not reachable" and msg.tags == ["white_check_mark"]
+    # resolved: no summary and details of the state that is over, but when it began and ended
+    assert msg.text.splitlines()[:2] == ["Problem resolved", "Concerns: web"] and "Load" not in msg.text
+    assert msg.text.splitlines()[2].startswith("Began ") and msg.text.endswith(", after 0 min")
+    de = render.render(gone, "ntfy", locale="de", now=gone.resolved_ts)
+    assert de.title == "Host not reachable" and de.text.startswith("Problem behoben\nBetrifft: web\nBegonnen ")
+
+
+def test_durations():
+    assert render.duration(299, "en") == "5 min"
+    assert render.duration(2 * 3600 + 300, "de") == "2 Std. 5 Min."
+    assert render.duration(3 * 86400 + 4 * 3600, "en") == "3 d 4 h"
 
 
 def test_the_subject_is_named_once_and_urls_without_scheme():
@@ -174,20 +189,26 @@ def test_the_subject_is_named_once_and_urls_without_scheme():
                                ("object", "n8n.example.org"), ("target", "https://n8n.example.org/")])
         event.check()
         msg = render.render(event, "ntfy", locale="en")
-        assert msg.title == "Alertmanager: n8n.example.org not reachable"
+        assert msg.title == "n8n.example.org not reachable" and not msg.text.startswith("Concerns")
+        assert render.heading_of(event, "en") == "Alertmanager: n8n.example.org not reachable"
         other = Event(source="alertmanager", type="t", subject="http://web", title="Website down")
-        assert render.render(other, "ntfy", locale="en").title == "Alertmanager: web: Website down"
+        assert render.render(other, "ntfy", locale="en").title == "Website down"
+        assert render.render(other, "ntfy", locale="en").text == "Concerns: web"
+        assert render.heading_of(other, "en") == "Alertmanager: web: Website down"
+        render.hide_details("alertmanager", "job", "kind", "instance", "target")
+        assert render.render(event, "ntfy", locale="en").text == "No answer for 3 minutes.\n\nobject: n8n.example.org"
         short = Event(source="monitor", type="t", subject="web", title="website slow")
-        assert render.render(short, "ntfy", locale="en").title == "Monitor: web: website slow"
+        assert render.heading_of(short, "en") == "Monitor: web: website slow"
         job = Event(source="homelab", type="job.run", subject="homelab-update", title="Homelab-Update failed")
-        assert render.render(job, "ntfy", locale="en").title == "Homelab-Update failed"
+        assert render.heading_of(job, "en") == "Homelab-Update failed"
     finally:
         render._source_labels.clear()
+        render._hidden_details.clear()
 
 
 def test_texts_are_translated(log):
-    event = Event(source="backup", type="failed", title="Resolved: %(title)s", params={"title": "Backup"})
-    assert render.render(event, "text", locale="de").title == "Behoben: Backup"
+    event = Event(source="backup", type="failed", title="Problem resolved")
+    assert render.render(event, "text", locale="de").title == "Problem behoben"
 
 
 def test_long_texts_are_cut_within_the_limit():
@@ -306,8 +327,9 @@ def test_the_notifier_tells_new_and_more_severe_events_and_their_end(subscribed,
     notifier.report(Event(source="job", type="job.run", title="Backup done", severity=eventlog.LOG))  # only kept
     notifier.resolve("monitor", "host.down:web")
     assert [(e["title"], e["priority"]) for e in channel.entries] == [
-        ("Monitor: web: Host not reachable", 4), ("Monitor: web: Host not reachable", 5),
-        ("Resolved: Monitor: web: Host not reachable", 3)]
+        ("Host not reachable", 4), ("Host not reachable", 5), ("Host not reachable", 3)]
+    assert channel.entries[-1]["message"].startswith("Problem resolved\nConcerns: web\nBegan ")
+    assert all(abs(e["queued"] - time.time()) < 60 for e in channel.entries)  # "late" counts from here
     assert len(eventlog.query()) == 2
     assert notifier.channels[0].entries == []  # the global channels are for send() only
 

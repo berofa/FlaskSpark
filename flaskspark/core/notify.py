@@ -12,7 +12,8 @@
   events.init) or for a Notifier with queue=False (the guardian: it reports on the system the queue runs on), it goes
   out at once; a message that can't be sent then waits in the outbox (STATE_DIR/notify/outbox.jsonl, shared by the
   processes under a file lock) and is sent later, before the next message or on flush().
-- A message delivered more than LATE_AFTER seconds after it was written says so in its title.
+- A message delivered more than LATE_AFTER seconds after it was written ("queued", else "ts") says so in its title;
+  an event's message counts from when it was sent, not from when the problem began.
 - Categories and their mute switches belong to the module that sends: it hands the Notifier a check
   `enabled(category)`; the core knows none.
 - Texts: title and message may be English source texts (N_(), with %(name)s for `params`): send() translates them into
@@ -173,8 +174,9 @@ def late_title(entry: dict, now: float | None = None) -> str:
     from .module import N_
 
     now = now or time.time()
-    if now - entry["ts"] > LATE_AFTER:
-        return i18n.gettext(N_("%(title)s (late, %(time)s)"), title=entry["title"], time=clock(entry["ts"], now))
+    written = entry.get("queued") or entry["ts"]
+    if now - written > LATE_AFTER:
+        return i18n.gettext(N_("%(title)s (late, %(time)s)"), title=entry["title"], time=clock(written, now))
     return entry["title"]
 
 
@@ -394,7 +396,7 @@ class Notifier:
                          for name, run in done.items()]
                 text = render.cut("\n".join(([text, ""] if text else []) + lines),
                                   render.LIMITS.get(channel.render_kind, render.Limits()).text_bytes)
-            entry = {"ts": event.last_ts or event.ts, "title": msg.title, "message": text,
+            entry = {"ts": event.last_ts or event.ts, "queued": time.time(), "title": msg.title, "message": text,
                      "priority": msg.priority, "tags": msg.tags, "click": msg.click, "category": event.type,
                      "severity": event.severity, "event_id": event.id, "user_id": user_id}
             if msg.buttons:
@@ -405,8 +407,7 @@ class Notifier:
                 ok = False
         for user_id, info, rule in found.collect:
             try:
-                shown = replace(event, status="") if resolved else event
-                digest.collect(user_id, info.id, rule, event, render.title_of(shown, user_language(user_id, url)),
+                digest.collect(user_id, info.id, rule, event, render.heading_of(event, user_language(user_id, url)),
                                resolved=resolved, now=now, url=url)
                 reached.add(user_id)
             except Exception as exc:  # noqa: BLE001 - the event stays in the log

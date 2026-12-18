@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 from flaskspark.core import i18n
+from flaskspark.core.eventlog.render import duration
 from flaskspark.core.module import N_
 from flaskspark.core.notify import clock
 
@@ -153,10 +154,10 @@ class Guard:
                     log.exception("guardian: resolve of %s", key)
             elif entry.get("alerted"):
                 title = self._t(entry["title"], entry.get("params"))
-                sent.append(self._send(self._t(N_("Resolved: %(title)s"), {"title": title}),
-                                       self._t(N_("Fine again since %(now)s (since %(first)s)."),
-                                               {"now": clock(now, now), "first": clock(entry["first"], now)}),
-                                       "resolved"))
+                when = self._t(N_("Began %(start)s, resolved %(end)s, after %(duration)s"),
+                               {"start": clock(entry["first"], now), "end": clock(now, now),
+                                "duration": duration(now - entry["first"], tr=self._t)})
+                sent.append(self._send(title, self._t(N_("Problem resolved")) + "\n" + when, "resolved"))
         self.state["last_check"] = now
         self._save()
         return sent
@@ -189,7 +190,7 @@ class Guard:
         return EVENT
 
     def _send(self, title: str, message: str, level: str) -> dict:
-        self.notifier.send(self._t(N_("Guardian: %(title)s"), {"title": title}), message, priority=PRIORITY[level],
+        self.notifier.send(title, message, priority=PRIORITY[level],
                            tags=TAGS[level])
         return {"title": title, "message": message, "level": level, "via": DIRECT}
 

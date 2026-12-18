@@ -63,7 +63,7 @@ class EventActionView(FlaskSparkMethodView):
         if event is None:
             return _refused(actions.ActionError("the event is gone"))
         label = next((a.label for a in event.actions if a.name == req.action), req.action)
-        return _answer(True, gettext(label), gettext("Run this action now?"), title=render.title_of(event),
+        return _answer(True, gettext(label), gettext("Run this action now?"), title=render.heading_of(event),
                        confirm=gettext(label))
 
     def post(self, token: str):

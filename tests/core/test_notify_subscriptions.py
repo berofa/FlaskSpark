@@ -435,8 +435,8 @@ def test_the_notifier_queues_per_user_channel(fake, tmp_path, monkeypatch):
     notifier.report(problem())
     ((kind, payload, kw),) = jobs_
     assert kind == notify.KIND and payload["channel"] == f"user:{channel_id}" and payload["user_id"] == 1
-    assert payload["title"] == "Monitor: web-1: Host not reachable" and kw["key"].endswith(f":user:{channel_id}")
-    assert toasts == [(1, "Monitor: web-1: Host not reachable")]  # a toast at once, never queued
+    assert payload["title"] == "Host not reachable" and kw["key"].endswith(f":user:{channel_id}")
+    assert toasts == [(1, "Host not reachable")]  # a toast at once, never queued
     assert fake.entries == []
 
 
@@ -444,12 +444,12 @@ def test_without_the_queue_it_goes_out_at_once_or_waits_in_the_outbox(fake, tmp_
     subscribe(1, resolved=True)
     notifier = notify.Notifier(Config({}), channels_=[], outbox_dir=tmp_path)
     notifier.report(problem())
-    assert [e["title"] for e in fake.entries] == ["Monitor: web-1: Host not reachable"]
+    assert [e["title"] for e in fake.entries] == ["Host not reachable"]
     fake.fail = ConnectionError("down")
     notifier.resolve("monitor", "host.down:web-1")
     assert (tmp_path / notify.OUTBOX).read_text().count('"channel": "user:') == 1
     fake.fail = None
-    assert notifier.flush() and fake.entries[-1]["title"].startswith("Resolved: ")
+    assert notifier.flush() and fake.entries[-1]["message"].startswith("Problem resolved")
     assert (tmp_path / notify.OUTBOX).read_text() == ""
 
 
@@ -464,7 +464,7 @@ def test_a_user_gets_it_in_their_language(fake, tmp_path):
         notifier = notify.Notifier(Config({}), channels_=[], outbox_dir=tmp_path)
         notifier.report(problem())
         notifier.resolve("monitor", "host.down:web-1")
-        assert fake.entries[-1]["title"].startswith("Behoben: ")
+        assert fake.entries[-1]["message"].startswith("Problem behoben\nBetrifft: web-1")
     finally:
         with db.session() as s:
             s.execute(db.delete(UserSetting).where(UserSetting.user_id == 1))

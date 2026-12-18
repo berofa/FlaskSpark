@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Event messages: the title says only what is wrong; the source is no longer named, the subject moves into the text
+  ("Concerns: web", the label per source with `render.subject_label()`). `render.heading_of()` is the long form for
+  lists (summaries, action page).
+- Resolved messages keep the problem's title (the tag shows the state) and say "Problem resolved", the subject and
+  when it began and ended, without the summary and details of the state that is over.
+- Guardian messages without "Guardian:" and "Resolved:" in the title.
+
+### Added
+- `render.hide_details(source, *labels)`: details of a source that messages never show (e.g. routing labels).
+- `render.duration()`: "5 min", "2 h 5 min", "3 d 4 h".
+
+### Fixed
+- "(late, HH:MM)" only when the delivery was late: an event's message counts from when it was queued, not from when
+  the problem began (Alertmanager's alerts were always "late").
+
 ## [1.6.0] - 2026-12-16
 
 ### Added

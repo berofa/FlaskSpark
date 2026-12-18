@@ -28,7 +28,7 @@ def test_tr_outside_a_request_is_in_the_applications_language(app):
     with i18n.using("de"):
         assert i18n.current_language() == "de"
         assert i18n.tr("Settings") == "Einstellungen"
-        assert i18n.tr("Guardian: %(title)s", title="X") == "Wächter: X"
+        assert i18n.tr("Problem resolved") == "Problem behoben"
         assert i18n.ntr("%(num)s note", "%(num)s notes", 1) == "1 Notiz"
         assert i18n.ntr("%(num)s note", "%(num)s notes", 3) == "3 Notizen"
         with i18n.using(None):  # None: unchanged

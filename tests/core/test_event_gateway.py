@@ -359,7 +359,7 @@ def test_the_emergency_path_prefers_a_healthy_ntfy_then_mail(tmp_path):
     s, ntfy, mail = sender(tmp_path)
     assert s.send(critical(), 400) == "ntfy" and not mail.entries
     entry = ntfy.entries[0]
-    assert entry["title"] == "Alertmanager: Host web-1 is down" and entry["priority"] == 5
+    assert entry["title"] == "Host web-1 is down" and entry["priority"] == 5
     assert "sos" in entry["tags"] and entry["message"].startswith("No scrape for 5 minutes.")
     assert entry["message"].endswith("has not processed this event for 7 minutes.")
     s, ntfy, mail = sender(tmp_path, healthy=False)

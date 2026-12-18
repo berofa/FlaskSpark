@@ -2450,3 +2450,24 @@ msgstr "Von den Anbietern: %(keys)s"
 msgid "Reaction"
 msgstr "Reaktion"
 
+#, python-format
+msgid "%(days)s d %(hours)s h"
+msgstr "%(days)s T. %(hours)s Std."
+
+#, python-format
+msgid "%(hours)s h %(minutes)s min"
+msgstr "%(hours)s Std. %(minutes)s Min."
+
+#, python-format
+msgid "%(minutes)s min"
+msgstr "%(minutes)s Min."
+
+#, python-format
+msgid "Began %(start)s, resolved %(end)s, after %(duration)s"
+msgstr "Begonnen %(start)s, behoben %(end)s, nach %(duration)s"
+
+msgid "Concerns"
+msgstr "Betrifft"
+
+msgid "Problem resolved"
+msgstr "Problem behoben"

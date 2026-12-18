@@ -201,6 +201,9 @@ def test_late_title():
     now = time.time()
     assert notify.late_title({"title": "T", "ts": now - 10}, now) == "T"
     assert notify.late_title({"title": "T", "ts": now - 600}, now).startswith("T (late, ")
+    # an event's message counts from when it was queued, not from when the problem began
+    assert notify.late_title({"title": "T", "ts": now - 900, "queued": now - 10}, now) == "T"
+    assert notify.late_title({"title": "T", "ts": now - 900, "queued": now - 600}, now).startswith("T (late, ")
 
 
 # --- the core's optional services -------------------------------------------------------------------------------------
@@ -292,7 +295,7 @@ def test_status_guardian_and_notification_tiles():
 def test_guardian_findings_and_notifications_in_the_applications_language(tmp_path, app):
     from flaskspark.core import i18n
 
-    assert i18n.gettext("Guardian: %(title)s", locale="de", title="X") == "Wächter: X"
+    assert i18n.gettext("Problem resolved", locale="de") == "Problem behoben"
     assert i18n.language(cfg_of(app={"locales": ["de", "en"]})) == "de"
     assert i18n.language(cfg_of(app={"locales": ["de"]}, notifications={"language": "en"})) == "en"
 
@@ -308,7 +311,7 @@ def test_guardian_findings_and_notifications_in_the_applications_language(tmp_pa
     check.on = True
     guard.run_once(NOW)
     guard.run_once(NOW + 200)
-    assert [t for t, _ in notifier.sent] == ["Wächter: Switched on", "Wächter: Worker: kein Lebenszeichen"]
+    assert [t for t, _ in notifier.sent] == ["Switched on", "Worker: kein Lebenszeichen"]
     summary = guard.summary()["findings"]
     worker = next(f for f in summary if f["key"] == "service:worker")
     assert worker["title"] == "Worker: kein Lebenszeichen" and worker["source"]["title"] == "%(label)s: no heartbeat"
@@ -320,8 +323,8 @@ def test_guardian_findings_and_notifications_in_the_applications_language(tmp_pa
 
     channel = FakeChannel()
     sent = notify.Notifier(german, channels_=[channel], outbox_dir=tmp_path).send(
-        "Resolved: %(title)s", "x", params={"title": "Backup"})
-    assert sent and channel.delivered == ["Behoben: Backup"]
+        "Problem resolved", "x")
+    assert sent and channel.delivered == ["Problem behoben"]
 
 
 # The notification history lives in the event log: tests/core/test_eventlog.py
@@ -426,9 +429,9 @@ def test_guard_reports_after_grace_reminds_and_resolves(tmp_path):
     assert guard.run_once(NOW + 120) == []
     assert [n["title"] for n in guard.run_once(NOW + 61 + 240 * 60)] == ["Switched on (still)"]
     check.on = False
-    assert [n["level"] for n in guard.run_once(NOW + 20000)] == ["resolved"]
-    assert [t for t, _ in notifier.sent] == ["Guardian: Switched on", "Guardian: Switched on (still)",
-                                            "Guardian: Resolved: Switched on"]
+    over = guard.run_once(NOW + 20000)
+    assert [n["level"] for n in over] == ["resolved"] and over[0]["message"].startswith("Problem resolved\nBegan ")
+    assert [t for t, _ in notifier.sent] == ["Switched on", "Switched on (still)", "Switched on"]
     again = Guard(cfg_of(), notifier, checks=[check], state_file=tmp_path / "findings.json")
     assert again.state["last_check"] == NOW + 20000  # kept across a restart
     assert guard.summary()["findings"] == []

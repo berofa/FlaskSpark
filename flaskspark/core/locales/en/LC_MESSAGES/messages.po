@@ -2364,3 +2364,24 @@ msgstr ""
 msgid "Reaction"
 msgstr ""
 
+#, python-format
+msgid "%(days)s d %(hours)s h"
+msgstr ""
+
+#, python-format
+msgid "%(hours)s h %(minutes)s min"
+msgstr ""
+
+#, python-format
+msgid "%(minutes)s min"
+msgstr ""
+
+#, python-format
+msgid "Began %(start)s, resolved %(end)s, after %(duration)s"
+msgstr ""
+
+msgid "Concerns"
+msgstr ""
+
+msgid "Problem resolved"
+msgstr ""
