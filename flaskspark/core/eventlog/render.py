@@ -6,8 +6,8 @@ buttons of a message, the same way everywhere, within the limits of the channel.
 - Title: only what is wrong ("CPU too hot"), URLs without "http(s)://". The source is not named; the subject and
   "resolved" are in the text, the tag shows the state. heading_of() is the long form for lists of several events
   ("<Source>: <subject>: <title>", the source and the subject only when the title does not name them already).
-- Text: "<Subject label>: <subject>" (when the title does not name it; the label per source with subject_label(),
-  default "Concerns"), the summary, then the details as "label: value" lines, a line for repeats ("3 times since
+- Text: "<Subject label>: <subject>" (when the title does not name it and it is no job's run; the label per source
+  with subject_label(), default "Concerns"), the summary, then the details as "label: value" lines, a line for repeats ("3 times since
   14:02"); details a source hides (hide_details()) are left out. Resolved: "Problem resolved", the subject line and when it began and ended (the problem's summary and
   details describe a state that is over: left out).
 - Severity -> priority (ntfy's 1 ... 5) and a tag (an emoji name).
@@ -138,9 +138,12 @@ def heading_of(event: Event, locale: str | None = None) -> str:
 
 
 def subject_line(event: Event, locale: str | None = None) -> str:
-    """"<label>: <subject>", empty without a subject or when the title names it already."""
+    """"<label>: <subject>", empty without a subject, when the title names it already or for a job's run (its subject
+    is only the job's name)."""
+    from .jobs import RUN_TYPE
+
     subject = plain(event.subject or "")
-    if not subject or _names(title_of(event, locale), subject):
+    if not subject or event.type == RUN_TYPE or _names(title_of(event, locale), subject):
         return ""
     return f"{_tr(_subject_labels.get(event.source) or N_('Concerns'), locale)}: {subject}"
 

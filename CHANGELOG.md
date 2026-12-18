@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Event messages of a job's run (`job.run`) without the line "Concerns: <job>": the subject is only the job's name.
+
 ## [1.6.1] - 2026-12-18
 
 ### Changed

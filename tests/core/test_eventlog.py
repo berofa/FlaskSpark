@@ -201,6 +201,8 @@ def test_the_subject_is_named_once_and_urls_without_scheme():
         assert render.heading_of(short, "en") == "Monitor: web: website slow"
         job = Event(source="homelab", type="job.run", subject="homelab-update", title="Homelab-Update failed")
         assert render.heading_of(job, "en") == "Homelab-Update failed"
+        run = Event(source="homelab", type="job.run", subject="homelab-appcheck", title="App updates", summary="6 hosts")
+        assert render.render(run, "ntfy", locale="en").text == "6 hosts"  # a job's name is no subject worth a line
     finally:
         render._source_labels.clear()
         render._hidden_details.clear()
