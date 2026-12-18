@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-18
+
 ### Changed
 - Event messages: the title says only what is wrong; the source is no longer named, the subject moves into the text
   ("Concerns: web", the label per source with `render.subject_label()`). `render.heading_of()` is the long form for
