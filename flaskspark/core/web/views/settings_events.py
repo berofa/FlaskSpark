@@ -21,10 +21,11 @@ from flaskspark.views.flaskspark_method_view import FlaskSparkMethodView
 
 from flaskspark.core import eventlog
 from flaskspark.core.eventlog import jobs, maintenance
+from flaskspark.core.module import N_
 from flaskspark.core.web import ADMIN, user_id
 
-SEVERITY_LABELS = {eventlog.CRITICAL: "Critical", eventlog.WARNING: "Warning", eventlog.INFO: "Information",
-                   eventlog.LOG: "Log only"}
+SEVERITY_LABELS = {eventlog.CRITICAL: N_("Critical"), eventlog.WARNING: N_("Warning"), eventlog.INFO: N_("Information"),
+                   eventlog.LOG: N_("Log only")}
 
 
 def _ok(message: str):

@@ -5,7 +5,8 @@
 #   scripts/core-i18n            extract, update, compile
 #   scripts/core-i18n init fr    add a language
 #
-# Needs pybabel (Babel) on the PATH or in .venv/bin.
+# Needs pybabel (Babel) on the PATH or in .venv/bin. Never -k t / -k nt: Babel would take a Python variable `t` for a
+# call and lose the messages in it; the script extractor (flaskspark_js) knows t and nt itself.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,7 +17,7 @@ trap 'rm -f "$POT"' EXIT
 PYBABEL="${PYBABEL:-$(command -v "$ROOT/.venv/bin/pybabel" || command -v pybabel)}"
 
 cd "$CORE"
-"$PYBABEL" extract -F "$ROOT/scripts/core-babel.cfg" -k _ -k gettext -k lazy_gettext -k N_ -k t -k nt:1,2 -k tr -k ntr:1,2 \
+"$PYBABEL" extract -F "$ROOT/scripts/core-babel.cfg" -k _ -k gettext -k lazy_gettext -k N_ -k tr -k ntr:1,2 \
   --no-location --sort-output --width 120 --project FlaskSpark -o "$POT" .
 
 if [[ "${1:-}" == "init" ]]; then

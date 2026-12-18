@@ -19,6 +19,9 @@ All notable changes to this project are documented in this file.
 ### Fixed
 - "(late, HH:MM)" only when the delivery was late: an event's message counts from when it was queued, not from when
   the problem began (Alertmanager's alerts were always "late").
+- Extracting translations: `t` and `nt` are no longer given with `-k` (the script extractor knows them itself); Babel's
+  Python extractor took a variable `t` for a call and lost every message in it (`scripts/core-i18n` dropped about 60
+  German translations of the core). The severity labels of «Settings › Events» are marked for translation.
 
 ## [1.6.0] - 2026-12-16
 

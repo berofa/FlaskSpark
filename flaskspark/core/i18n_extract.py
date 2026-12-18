@@ -3,7 +3,7 @@
 Babel's own JavaScript extractor loses calls inside template literals, e.g. in `${…}` within an attribute's quotes
 (`<b title="${t("Save")}">`) or nested template expressions. This one tokenizes the script itself (strings, template
 literals with their expressions at any depth, comments, regular expressions) and finds every call of a keyword
-(`t`, `nt`, `N_`, … whatever `-k` names) anywhere:
+(`t`, `nt` always, plus whatever `-k` names, e.g. `N_`) anywhere:
 
 - a string literal, a template literal without `${}` or strings joined with `+` as an argument are messages;
 - `t(cond ? "Yes" : "No")`, `t(label || "Untitled")`: every string the first argument may result in is a message;
@@ -18,7 +18,11 @@ babel.cfg of an application (FlaskSpark also registers it as the entry point `fl
 
     [flaskspark_js: **/static/**.js]
 
-    pybabel extract -F babel.cfg -k _ -k gettext -k N_ -k t -k nt:1,2 -o messages.pot src/myapp
+    pybabel extract -F babel.cfg -k _ -k gettext -k N_ -o messages.pot src/myapp
+
+Never pass `-k t` or `-k nt`: the keywords hold for every method, and Babel's Python extractor then takes a variable
+`t` for a call (`t["details"].append([_("Version"), …])` loses every message in it). This extractor knows them
+itself (JS_KEYWORDS).
 """
 
 from __future__ import annotations
@@ -282,13 +286,19 @@ def _calls(tokens: list[Token], keywords, found: list) -> None:
             found.append((token.line, token.value, [text, *messages[1:]]))
 
 
+# The scripts' translation functions, always known (not given with -k). Babel reads a call's spec by its name, so
+# without -k they are reported under Babel's default keywords of the same shape.
+JS_KEYWORDS = {"t": "_", "nt": "ngettext"}
+
+
 def extract_js(fileobj, keywords, comment_tags, options):
-    """Babel's extractor interface: (line, function, messages, comments) per call of a keyword."""
+    """Babel's extractor interface: (line, function, messages, comments) per call of a keyword (JS_KEYWORDS and
+    `keywords`)."""
     encoding = (options or {}).get("encoding", "utf-8")
     src = _Source(fileobj.read().decode(encoding))
     tokens = _tokenize(src)
     found: list = []
-    _calls(tokens, set(keywords), found)
+    _calls(tokens, set(keywords) | set(JS_KEYWORDS), found)
     tags = tuple(comment_tags or ())
     for line, funcname, messages in sorted(found, key=lambda f: f[0]):
         comments = []
@@ -296,6 +306,8 @@ def extract_js(fileobj, keywords, comment_tags, options):
             for first, last, text in src.comments:
                 if last in (line, line - 1) and first <= line and text.startswith(tags):
                     comments.append(text)
+        if funcname in JS_KEYWORDS and funcname not in keywords:
+            funcname = JS_KEYWORDS[funcname]
         yield line, funcname, messages if len(messages) > 1 else messages[0], comments
 
 

@@ -398,3 +398,32 @@ def test_a_service_answers_in_the_requesters_language(app):
         return await asyncio.gather(Handler().on_request(german),
                                     Handler().on_request(SimpleNamespace(headers={"Accept-Language": "en"})))
     assert asyncio.run(two_at_once()) == [("Einstellungen", "de"), ("Settings", "en")]
+
+
+def test_the_script_extractor_knows_t_and_nt_without_keywords():
+    from babel.messages.extract import DEFAULT_KEYWORDS
+
+    # what pybabel passes without -k t: its default keywords and the ones given
+    found = _extract('t("Save"); nt("{n} file", "{n} files", n);', keywords={**DEFAULT_KEYWORDS, "N_": None})
+    assert [m for _line, m, _c, _ctx in found] == ["Save", ("{n} file", "{n} files")]
+
+
+def test_the_core_catalogue_keeps_messages_beside_a_variable_t():
+    """scripts/core-i18n's keywords: with -k t, Babel's Python extractor lost every message in `t["x"].append(…)`."""
+    import pathlib
+    import re
+    import shlex
+
+    from babel.messages.extract import extract
+
+    script = (pathlib.Path(__file__).resolve().parents[2] / "scripts" / "core-i18n").read_text()
+    words = shlex.split(re.search(r'extract -F \S+ (.*?)\\\n', script).group(1))
+    from babel.messages.extract import DEFAULT_KEYWORDS
+
+    keywords = {**DEFAULT_KEYWORDS, **{words[i + 1].split(":")[0]: None for i in range(len(words) - 1)
+                                       if words[i] == "-k"}}
+    assert "t" not in keywords and "nt" not in keywords
+    source = b't = {"details": []}\nt["details"].append([_("Version"), 1])\nt["details"].append([_("Connections"), 2])\n'
+    assert [m for _line, m, _c, _ctx in extract("python", io.BytesIO(source), keywords)] == ["Version", "Connections"]
+    with_t = {**keywords, "t": None}
+    assert [m for _line, m, _c, _ctx in extract("python", io.BytesIO(source), with_t)] != ["Version", "Connections"]

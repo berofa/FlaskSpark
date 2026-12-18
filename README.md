@@ -1856,10 +1856,12 @@ flaskspark_js = flaskspark.core.i18n_extract:extract_js
 [flaskspark_js: **/static/**.js]
 ```
 
-Then per module (keywords: `_`, `gettext`, `ngettext` (a default), `tr`, `ntr:1,2` and `N_` for Python, `t` and `nt:1,2` for scripts):
+Then per module (keywords: `_`, `gettext`, `ngettext` (a default), `tr`, `ntr:1,2` and `N_`; the scripts' `t` and
+`nt` the script extractor knows itself). **Never `-k t` or `-k nt`:** keywords hold for every method, and Babel's Python
+extractor then takes a variable `t` for a call and loses every message in it (`t["details"].append([_("Version"), …])`):
 
 ```bash
-K="-k _ -k gettext -k lazy_gettext -k N_ -k tr -k ntr:1,2 -k t -k nt:1,2"
+K="-k _ -k gettext -k lazy_gettext -k N_ -k tr -k ntr:1,2"
 pybabel extract -F babel.cfg $K -o notes.pot src/myapp/modules/notes
 pybabel init -i notes.pot -d src/myapp/modules/notes/locales -l de      # once per language
 pybabel update -i notes.pot -d src/myapp/modules/notes/locales

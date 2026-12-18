@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FlaskSpark \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-16 00:08+0100\n"
+"POT-Creation-Date: 2026-12-18 12:22+0100\n"
 "PO-Revision-Date: 2026-11-13 16:19+0100\n"
 "Last-Translator: FlaskSpark\n"
 "Language: en\n"
@@ -29,9 +29,17 @@ msgid "%(count)s times since %(time)s"
 msgstr ""
 
 #, python-format
+msgid "%(days)s d %(hours)s h"
+msgstr ""
+
+#, python-format
 msgid ""
 "%(down)s of %(nodes)s nodes do not answer (%(names)s). The cluster runs on with the others; without a majority the "
 "message bus stops."
+msgstr ""
+
+#, python-format
+msgid "%(hours)s h %(minutes)s min"
 msgstr ""
 
 #, python-format
@@ -91,6 +99,10 @@ msgid "%(label)s: unknown choice."
 msgstr ""
 
 #, python-format
+msgid "%(minutes)s min"
+msgstr ""
+
+#, python-format
 msgid "%(n)s findings"
 msgstr ""
 
@@ -108,6 +120,10 @@ msgstr ""
 
 #, python-format
 msgid "%(n)s loaded"
+msgstr ""
+
+#, python-format
+msgid "%(n)s min"
 msgstr ""
 
 #, python-format
@@ -129,6 +145,12 @@ msgstr ""
 #, python-format
 msgid "%(name)s finished"
 msgstr ""
+
+#, python-format
+msgid "%(num)s rule"
+msgid_plural "%(num)s rules"
+msgstr[0] ""
+msgstr[1] ""
 
 #, python-format
 msgid "%(open)s requests, %(ws)s WebSockets"
@@ -196,6 +218,13 @@ msgstr ""
 msgid "A dashboard needs its area, like any other page; each module's section asks for its own."
 msgstr ""
 
+msgid "A job needs a source and a name."
+msgstr ""
+
+#, python-format
+msgid "A maintenance needs a subject and 1 to %(max)s minutes."
+msgstr ""
+
 msgid "A rule needs a severity or a condition."
 msgstr ""
 
@@ -247,6 +276,9 @@ msgstr ""
 msgid "Actions"
 msgstr ""
 
+msgid "Active"
+msgstr ""
+
 msgid "Add"
 msgstr ""
 
@@ -256,19 +288,37 @@ msgstr ""
 msgid "Add a column"
 msgstr ""
 
+msgid "Add a job"
+msgstr ""
+
 msgid "Add a row"
 msgstr ""
 
-msgid "Add an exception"
+msgid "Add a rule"
+msgstr ""
+
+msgid "Add an object"
 msgstr ""
 
 msgid "Address"
 msgstr ""
 
+msgid "Address (empty: the key)"
+msgstr ""
+
 msgid "Administrators may always use everything."
 msgstr ""
 
+msgid "Adopt"
+msgstr ""
+
+msgid "Affected"
+msgstr ""
+
 msgid "Alert"
+msgstr ""
+
+msgid "All"
 msgstr ""
 
 msgid ""
@@ -277,6 +327,13 @@ msgid ""
 msgstr ""
 
 msgid "All dashboards"
+msgstr ""
+
+#, python-format
+msgid "All heartbeats are back (silent since %(since)s)."
+msgstr ""
+
+msgid "All kinds"
 msgstr ""
 
 msgid "Also when resolved"
@@ -290,7 +347,19 @@ msgstr ""
 msgid "An exception needs a type, a source or a subject."
 msgstr ""
 
+msgid "An object can't depend on itself."
+msgstr ""
+
+msgid "An object needs a key."
+msgstr ""
+
+msgid "An object with this key exists already."
+msgstr ""
+
 msgid "Any"
+msgstr ""
+
+msgid "Applies to events reported from now on. «The source's»: as the source reports it."
 msgstr ""
 
 msgid "Area"
@@ -319,6 +388,10 @@ msgstr ""
 
 #, python-format
 msgid "Backup: %(files)s"
+msgstr ""
+
+#, python-format
+msgid "Began %(start)s, resolved %(end)s, after %(duration)s"
 msgstr ""
 
 msgid "Bold (Ctrl+B)"
@@ -375,6 +448,13 @@ msgstr ""
 msgid "Check the certificate"
 msgstr ""
 
+#, python-format
+msgid "Check: %(check)s"
+msgstr ""
+
+msgid "Checks"
+msgstr ""
+
 msgid "Choose at least one service of the account."
 msgstr ""
 
@@ -427,6 +507,9 @@ msgstr ""
 msgid "Commands"
 msgstr ""
 
+msgid "Concerns"
+msgstr ""
+
 msgid "Connect"
 msgstr ""
 
@@ -455,6 +538,9 @@ msgid "Connections"
 msgstr ""
 
 msgid "Contacts (CardDAV)"
+msgstr ""
+
+msgid "Container"
 msgstr ""
 
 msgid "Core"
@@ -508,6 +594,9 @@ msgstr ""
 msgid "Delete the table"
 msgstr ""
 
+msgid "Depends on"
+msgstr ""
+
 msgid "Description"
 msgstr ""
 
@@ -539,13 +628,26 @@ msgstr ""
 msgid "Drop images, videos or documents here or click"
 msgstr ""
 
+#, python-format
+msgid "Due %(expected)s (%(schedule)s), the last run started %(last)s."
+msgstr ""
+
 msgid "Duration"
+msgstr ""
+
+msgid ""
+"During a maintenance the events of its subject and of everything that depends on it are kept, but nobody is notified;"
+" what is still open at its end is reported then."
 msgstr ""
 
 msgid "E-mail"
 msgstr ""
 
 msgid "Edit"
+msgstr ""
+
+#, python-format
+msgid "Edit the channel %(name)s"
 msgstr ""
 
 #, python-brace-format
@@ -561,10 +663,13 @@ msgstr ""
 msgid "Encryption"
 msgstr ""
 
+msgid "End maintenance"
+msgstr ""
+
 msgid "Error"
 msgstr ""
 
-msgid "Exceptions"
+msgid "Events"
 msgstr ""
 
 msgid "Exit code"
@@ -572,6 +677,9 @@ msgstr ""
 
 #, python-format
 msgid "Exit code %(code)s after %(duration)s."
+msgstr ""
+
+msgid "Failed"
 msgstr ""
 
 #, python-format
@@ -591,10 +699,6 @@ msgid "Finding"
 msgstr ""
 
 #, python-format
-msgid "Fine again since %(now)s (since %(first)s)."
-msgstr ""
-
-#, python-format
 msgid "Finished after %(duration)s."
 msgstr ""
 
@@ -604,16 +708,20 @@ msgstr ""
 msgid "Folder"
 msgstr ""
 
-msgid "For certain events: the most specific matching exception wins over the rule of the severity."
+msgid "Formatting"
 msgstr ""
 
-msgid "Formatting"
+msgid "Found, not adopted"
 msgstr ""
 
 msgid "Fri"
 msgstr ""
 
 msgid "From"
+msgstr ""
+
+#, python-format
+msgid "From the providers: %(keys)s"
 msgstr ""
 
 msgid "From the sign-in"
@@ -629,14 +737,19 @@ msgstr ""
 msgid "GitLab: %(error)s"
 msgstr ""
 
+msgid "Grace"
+msgstr ""
+
+msgid "Grace (minutes)"
+msgstr ""
+
 msgid "Guardian"
 msgstr ""
 
 msgid "Guardian can't check"
 msgstr ""
 
-#, python-format
-msgid "Guardian: %(title)s"
+msgid "Guest"
 msgstr ""
 
 msgid "HH:MM or «off»"
@@ -667,6 +780,12 @@ msgid "Home"
 msgstr ""
 
 msgid "Horizontal line"
+msgstr ""
+
+msgid "Host"
+msgstr ""
+
+msgid "How late a run may come before it counts as missing. Empty: the schedule's default."
 msgstr ""
 
 msgid "Image"
@@ -705,13 +824,44 @@ msgstr ""
 msgid "Italic (Ctrl+I)"
 msgstr ""
 
+msgid "Its name in the runs (the subject), e.g. nightly"
+msgstr ""
+
+msgid "Job"
+msgstr ""
+
+#, python-format
+msgid "Job %(name)s"
+msgstr ""
+
+msgid "Job removed."
+msgstr ""
+
+msgid "Job saved."
+msgstr ""
+
+msgid "Jobs"
+msgstr ""
+
 msgid "Joined already (leave first to join with another account)."
 msgstr ""
 
 msgid "Joined."
 msgstr ""
 
+msgid "Key"
+msgstr ""
+
+msgid "Key, name, depends on"
+msgstr ""
+
+msgid "Keys of other objects, comma separated (set by hand; those of a provider are added)."
+msgstr ""
+
 msgid "Kind"
+msgstr ""
+
+msgid "Label"
 msgstr ""
 
 msgid "Language"
@@ -727,6 +877,9 @@ msgid "Last backup"
 msgstr ""
 
 msgid "Last check"
+msgstr ""
+
+msgid "Last run"
 msgstr ""
 
 msgid "Last test"
@@ -765,7 +918,27 @@ msgstr ""
 msgid "Loading…"
 msgstr ""
 
+msgid "Log only"
+msgstr ""
+
 msgid "Mail (IMAP)"
+msgstr ""
+
+msgid "Maintenance"
+msgstr ""
+
+msgid "Maintenance ended."
+msgstr ""
+
+#, python-format
+msgid "Maintenance of %(subject)s ended"
+msgstr ""
+
+#, python-format
+msgid "Maintenance of %(subject)s: %(minutes)s min"
+msgstr ""
+
+msgid "Maintenance started."
 msgstr ""
 
 msgid "Markdown"
@@ -775,6 +948,9 @@ msgid "Memory"
 msgstr ""
 
 msgid "Menu"
+msgstr ""
+
+msgid "Minutes"
 msgstr ""
 
 msgid "Mirror"
@@ -793,6 +969,12 @@ msgid "Modules"
 msgstr ""
 
 msgid "Mon"
+msgstr ""
+
+msgid "Monitored object"
+msgstr ""
+
+msgid "Monitored objects"
 msgstr ""
 
 msgid "More"
@@ -844,10 +1026,18 @@ msgstr ""
 msgid "No dashboards."
 msgstr ""
 
-msgid "No exception."
+msgid "No events yet."
 msgstr ""
 
 msgid "No files."
+msgstr ""
+
+#, python-format
+msgid "No heartbeat of %(services)s for %(minutes)s minutes (the last %(last)s)."
+msgstr ""
+
+#, python-format
+msgid "No heartbeat of %(services)s since %(since)s."
 msgstr ""
 
 #, python-format
@@ -860,6 +1050,12 @@ msgid ""
 "heartbeat %(minutes)s min ago from %(host)s."
 msgstr ""
 
+msgid "No job yet."
+msgstr ""
+
+msgid "No maintenance running."
+msgstr ""
+
 msgid "No matching command"
 msgstr ""
 
@@ -869,16 +1065,29 @@ msgstr ""
 msgid "No module uses accounts of the application."
 msgstr ""
 
+msgid "No object fits the filter."
+msgstr ""
+
+msgid "No object yet."
+msgstr ""
+
 msgid "No role to share this with."
 msgstr ""
 
-msgid "No rule"
+msgid "No run yet"
 msgstr ""
 
 msgid "No settings."
 msgstr ""
 
+#, python-format
+msgid "No sign of life: %(name)s"
+msgstr ""
+
 msgid "No sign-in: everyone may use everything."
+msgstr ""
+
+msgid "No such maintenance (any more)."
 msgstr ""
 
 msgid "No users yet."
@@ -906,6 +1115,9 @@ msgid "Not left over (any more): reload the page."
 msgstr ""
 
 msgid "Not reachable"
+msgstr ""
+
+msgid "Not yet"
 msgstr ""
 
 msgid "Note"
@@ -949,6 +1161,31 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
+msgid "Object"
+msgstr ""
+
+#, python-format
+msgid "Object %(name)s"
+msgstr ""
+
+msgid "Object adopted."
+msgstr ""
+
+msgid "Object removed."
+msgstr ""
+
+msgid "Object saved."
+msgstr ""
+
+msgid "Object switched off."
+msgstr ""
+
+msgid "Object switched on."
+msgstr ""
+
+msgid "Objects"
+msgstr ""
+
 msgid "Off"
 msgstr ""
 
@@ -974,6 +1211,12 @@ msgstr ""
 msgid "Open {title}"
 msgstr ""
 
+msgid "Origin"
+msgstr ""
+
+msgid "Other rules"
+msgstr ""
+
 msgid "Output"
 msgstr ""
 
@@ -993,6 +1236,10 @@ msgstr ""
 msgid "Pages for a display on the wall: no navigation, no buttons, they update themselves."
 msgstr ""
 
+#, python-format
+msgid "Partly resolved: %(what)s"
+msgstr ""
+
 msgid "Password"
 msgstr ""
 
@@ -1002,6 +1249,9 @@ msgstr ""
 msgid "Personal settings of a module that is gone"
 msgstr ""
 
+msgid "Ping"
+msgstr ""
+
 msgid "Port"
 msgstr ""
 
@@ -1009,6 +1259,9 @@ msgid "Previous"
 msgstr ""
 
 msgid "Problem"
+msgstr ""
+
+msgid "Problem resolved"
 msgstr ""
 
 msgid "Process"
@@ -1026,10 +1279,20 @@ msgstr ""
 msgid "Quote"
 msgstr ""
 
+#, python-format
+msgid "Ran again: %(time)s."
+msgstr ""
+
+msgid "Reaction"
+msgstr ""
+
 msgid "Really delete?"
 msgstr ""
 
 msgid "Really remove?"
+msgstr ""
+
+msgid "Reason"
 msgstr ""
 
 msgid "Reconnecting…"
@@ -1038,11 +1301,22 @@ msgstr ""
 msgid "Remove"
 msgstr ""
 
+#, python-format
+msgid "Remove %(name)s? Its events stay (without an object)."
+msgstr ""
+
 msgid "Remove for good?"
 msgstr ""
 
 #, python-format
 msgid "Remove the channel %(name)s?"
+msgstr ""
+
+msgid "Remove the rule"
+msgstr ""
+
+#, python-format
+msgid "Remove the schedule of %(job)s? Its runs stay in the event log."
 msgstr ""
 
 msgid "Remove this rule?"
@@ -1055,10 +1329,6 @@ msgid "Requests"
 msgstr ""
 
 msgid "Required"
-msgstr ""
-
-#, python-format
-msgid "Resolved: %(title)s"
 msgstr ""
 
 msgid "Restarts by systemd"
@@ -1077,6 +1347,17 @@ msgstr ""
 msgid "Routes"
 msgstr ""
 
+msgid "Rule"
+msgstr ""
+
+#, python-format
+msgid "Rule for %(kind)s"
+msgstr ""
+
+#, python-format
+msgid "Rule for «%(severity)s»"
+msgstr ""
+
 msgid "Rule removed."
 msgstr ""
 
@@ -1086,7 +1367,17 @@ msgstr ""
 msgid "Rule switched on"
 msgstr ""
 
+msgid "Rules"
+msgstr ""
+
 msgid "Run automatically"
+msgstr ""
+
+msgid "Run missing"
+msgstr ""
+
+#, python-format
+msgid "Run missing: %(job)s"
 msgstr ""
 
 msgid "Run this action now?"
@@ -1120,6 +1411,21 @@ msgstr ""
 msgid "Saving…"
 msgstr ""
 
+msgid "Schedule"
+msgstr ""
+
+#, python-format
+msgid "Schedule not possible: %(reason)s"
+msgstr ""
+
+msgid ""
+"Scripts and timers that report their runs as events. With a schedule, a run that does not come in time is reported; a"
+" job may be set up before its first run."
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
 #, python-format
 msgid "Secure connection failed: %(error)s"
 msgstr ""
@@ -1132,6 +1438,9 @@ msgstr ""
 
 #, python-format
 msgid "Sent by the event gateway: the application has not processed this event for %(minutes)s minutes."
+msgstr ""
+
+msgid "Sent by the watch off site."
 msgstr ""
 
 msgid "Server"
@@ -1150,6 +1459,9 @@ msgstr ""
 msgid "Server not reachable: %(error)s"
 msgstr ""
 
+msgid "Service"
+msgstr ""
+
 msgid "Service directory"
 msgstr ""
 
@@ -1157,9 +1469,6 @@ msgid "Service directory not readable"
 msgstr ""
 
 msgid "Services"
-msgstr ""
-
-msgid "Set up notifications"
 msgstr ""
 
 msgid "Setting no module defines"
@@ -1176,6 +1485,16 @@ msgid "Several at once, at most {size} each"
 msgstr ""
 
 msgid "Severity"
+msgstr ""
+
+#, python-format
+msgid "Severity of %(type)s"
+msgstr ""
+
+msgid "Severity per type"
+msgstr ""
+
+msgid "Severity saved."
 msgstr ""
 
 msgid "Share"
@@ -1209,6 +1528,16 @@ msgstr ""
 msgid "Show the whole message"
 msgstr ""
 
+msgid "Shown instead of the key (optional)."
+msgstr ""
+
+msgid "Shown instead of the name (optional)."
+msgstr ""
+
+#, python-format
+msgid "Sign of life again: %(name)s"
+msgstr ""
+
 msgid "Sign out"
 msgstr ""
 
@@ -1239,7 +1568,13 @@ msgstr ""
 msgid "Source"
 msgstr ""
 
+msgid "Start maintenance"
+msgstr ""
+
 msgid "Started"
+msgstr ""
+
+msgid "State"
 msgstr ""
 
 msgid "State directory of a module that is gone"
@@ -1249,6 +1584,10 @@ msgid "Status not available"
 msgstr ""
 
 msgid "Status of the services"
+msgstr ""
+
+#, python-format
+msgid "Still no sign of life: %(name)s"
 msgstr ""
 
 msgid "Storage not available"
@@ -1285,6 +1624,9 @@ msgid "Switch off only for a server of your own with a self-signed certificate."
 msgstr ""
 
 msgid "Switch on"
+msgstr ""
+
+msgid "Switched off"
 msgstr ""
 
 msgid "System"
@@ -1333,6 +1675,9 @@ msgstr ""
 msgid "The browser does not allow notifications for this application: allow them in its settings, then try again."
 msgstr ""
 
+msgid "The checks are not readable."
+msgstr ""
+
 #, python-format
 msgid "The checks fail: %(error)s"
 msgstr ""
@@ -1359,6 +1704,9 @@ msgid "The file storage is not available. Please try again later."
 msgstr ""
 
 msgid "The name is too long."
+msgstr ""
+
+msgid "The object is gone."
 msgstr ""
 
 msgid "The order is not readable."
@@ -1409,6 +1757,12 @@ msgid "The services' message bus does not answer (%(error)s)."
 msgstr ""
 
 msgid "The shares are not readable."
+msgstr ""
+
+msgid "The source's"
+msgstr ""
+
+msgid "The subject of its events, e.g. a host name (lower case)."
 msgstr ""
 
 #, python-format
@@ -1494,7 +1848,16 @@ msgstr ""
 msgid "Tue"
 msgstr ""
 
+msgid "Type"
+msgstr ""
+
 msgid "Type of event"
+msgstr ""
+
+msgid "URL"
+msgstr ""
+
+msgid "Unknown"
 msgstr ""
 
 msgid "Unknown action mode."
@@ -1515,7 +1878,14 @@ msgstr ""
 msgid "Unknown kind of item to share."
 msgstr ""
 
+msgid "Unknown kind of object."
+msgstr ""
+
 msgid "Unknown migration revision"
+msgstr ""
+
+#, python-format
+msgid "Unknown object it depends on: %(keys)s"
 msgstr ""
 
 msgid "Unknown permission (read or write)."
@@ -1544,6 +1914,9 @@ msgid "Unknown severity."
 msgstr ""
 
 msgid "Unknown type of account."
+msgstr ""
+
+msgid "Unknown type or severity."
 msgstr ""
 
 msgid "Unknown user."
@@ -1597,6 +1970,9 @@ msgstr ""
 msgid "Web"
 msgstr ""
 
+msgid "Website"
+msgstr ""
+
 msgid "Wed"
 msgstr ""
 
@@ -1609,11 +1985,17 @@ msgid ""
 msgstr ""
 
 msgid ""
+"What is watched: an event belongs to the object of its subject. What depends on what files events into incidents and "
+"extends maintenance; an object shared with a role shows its events to that role. Objects a provider found stay "
+"«found» until you adopt them; without being adopted they go once no provider names them any more."
+msgstr ""
+
+msgid ""
 "What modules the application no longer delivers left behind, and settings nothing uses any more. FlaskSpark never "
 "removes them by itself; whatever is removed here is first backed up."
 msgstr ""
 
-msgid "What reaches you per severity, unless an exception below says otherwise."
+msgid "What reaches you per severity, unless a rule of a source below says otherwise."
 msgstr ""
 
 msgid "When"
@@ -1622,15 +2004,18 @@ msgstr ""
 msgid "When a share ends, who had joined sees a notice once."
 msgstr ""
 
-msgid ""
-"Which events of the event log reach you, when and over which of your channels. Without a rule you get no "
-"notification; the events are always in the event log."
+msgid "Where your notifications go. Which events go to which channel, the tab «Rules» decides."
 msgstr ""
 
-msgid "Which events reach you, when and over which channels (ntfy, e-mail, in the application)."
+msgid ""
+"Which events reach you over which channel. A ticked box is saved at once; time window, summary, conditions and "
+"actions are under «Details». Without a rule you get no notification; the events are always in the event log."
 msgstr ""
 
 msgid "Which role may use which area. Changes apply at once."
+msgstr ""
+
+msgid "Who reports its runs, e.g. backup"
 msgstr ""
 
 #, python-format
@@ -1656,6 +2041,9 @@ msgstr ""
 msgid "access of the area %(area)s for every role (%(rows)s)"
 msgstr ""
 
+msgid "also resolved"
+msgstr ""
+
 msgid "always everything"
 msgstr ""
 
@@ -1666,6 +2054,12 @@ msgid "answers"
 msgstr ""
 
 msgid "answers, but without a heartbeat"
+msgstr ""
+
+msgid "as by severity"
+msgstr ""
+
+msgid "by hand"
 msgstr ""
 
 msgid "comma separated"
@@ -1684,14 +2078,26 @@ msgstr ""
 msgid "declined"
 msgstr ""
 
+msgid "default"
+msgstr ""
+
 #, python-format
 msgid "directory %(path)s with everything in it (%(size)s)"
+msgstr ""
+
+msgid "e.g. a host"
 msgstr ""
 
 msgid "empty"
 msgstr ""
 
+msgid "every type"
+msgstr ""
+
 msgid "failed"
+msgstr ""
+
+msgid "found"
 msgstr ""
 
 msgid "invited"
@@ -1732,9 +2138,6 @@ msgid "never"
 msgstr ""
 
 msgid "no backup yet"
-msgstr ""
-
-msgid "no channel"
 msgstr ""
 
 msgid "no findings"
@@ -1881,10 +2284,16 @@ msgstr ""
 msgid "tile failed"
 msgstr ""
 
+msgid "time window"
+msgstr ""
+
 msgid "unknown"
 msgstr ""
 
 msgid "waiting"
+msgstr ""
+
+msgid "with conditions"
 msgstr ""
 
 msgid "with summary"
@@ -1969,419 +2378,6 @@ msgid ""
 "and stays after later sign-ins, until it is set back. Users appear after their first sign-in."
 msgstr ""
 
-msgid "Affected"
-msgstr ""
-
-msgid "Not yet"
-msgstr ""
-
-#, python-format
-msgid "Partly resolved: %(what)s"
-msgstr ""
-
-#, python-format
-msgid "Maintenance of %(subject)s: %(minutes)s min"
-msgstr ""
-
-#, python-format
-msgid "Maintenance of %(subject)s ended"
-msgstr ""
-
-#, python-format
-msgid "Edit the channel %(name)s"
-msgstr ""
-
-msgid "Rules"
-msgstr ""
-
-msgid "Where your notifications go. Which events go to which channel, the tab «Rules» decides."
-msgstr ""
-
-msgid "Add a rule"
-msgstr ""
-
-msgid "Rule"
-msgstr ""
-
-#, python-format
-msgid "Rule for %(kind)s"
-msgstr ""
-
-#, python-format
-msgid "Rule for «%(severity)s»"
-msgstr ""
-
-msgid "Type"
-msgstr ""
-
-msgid "What reaches you per severity, unless a rule of a source below says otherwise."
-msgstr ""
-
-msgid ""
-"Which events reach you over which channel. A ticked box is saved at once; time window, summary, conditions and "
-"actions are under «Details». Without a rule you get no notification; the events are always in the event log."
-msgstr ""
-
-msgid "also resolved"
-msgstr ""
-
-msgid "as by severity"
-msgstr ""
-
-msgid "every type"
-msgstr ""
-
-msgid "time window"
-msgstr ""
-
-#, python-format
-msgid "%(num)s rule"
-msgid_plural "%(num)s rules"
-msgstr[0] ""
-msgstr[1] ""
-
-msgid "Remove the rule"
-msgstr ""
-
-msgid "Other rules"
-msgstr ""
-
-msgid "with conditions"
-msgstr ""
-
-#, python-format
-msgid "%(n)s min"
-msgstr ""
-
-msgid "A job needs a source and a name."
-msgstr ""
-
-#, python-format
-msgid "A maintenance needs a subject and 1 to %(max)s minutes."
-msgstr ""
-
-msgid "Add a job"
-msgstr ""
-
-msgid "Applies to events reported from now on. «The source's»: as the source reports it."
-msgstr ""
-
-msgid ""
-"During a maintenance the events of its subject and of everything that depends on it are kept, but nobody is notified;"
-" what is still open at its end is reported then."
-msgstr ""
-
-msgid "Events"
-msgstr ""
-
-msgid "Failed"
-msgstr ""
-
-msgid "Grace"
-msgstr ""
-
-msgid "Grace (minutes)"
-msgstr ""
-
-msgid "How late a run may come before it counts as missing. Empty: the schedule's default."
-msgstr ""
-
-msgid "Its name in the runs (the subject), e.g. nightly"
-msgstr ""
-
-msgid "Job"
-msgstr ""
-
-#, python-format
-msgid "Job %(name)s"
-msgstr ""
-
-msgid "Job removed."
-msgstr ""
-
-msgid "Job saved."
-msgstr ""
-
-msgid "Jobs"
-msgstr ""
-
-msgid "Label"
-msgstr ""
-
-msgid "Last run"
-msgstr ""
-
-msgid "Log only"
-msgstr ""
-
-msgid "Maintenance"
-msgstr ""
-
-msgid "Maintenance ended."
-msgstr ""
-
-msgid "Maintenance started."
-msgstr ""
-
-msgid "Minutes"
-msgstr ""
-
-msgid "No events yet."
-msgstr ""
-
-msgid "No job yet."
-msgstr ""
-
-msgid "No maintenance running."
-msgstr ""
-
-msgid "No run yet"
-msgstr ""
-
-msgid "No such maintenance (any more)."
-msgstr ""
-
-msgid "Reason"
-msgstr ""
-
-#, python-format
-msgid "Remove the schedule of %(job)s? Its runs stay in the event log."
-msgstr ""
-
-msgid "Run missing"
-msgstr ""
-
-msgid "Schedule"
-msgstr ""
-
-#, python-format
-msgid "Schedule not possible: %(reason)s"
-msgstr ""
-
-msgid ""
-"Scripts and timers that report their runs as events. With a schedule, a run that does not come in time is reported; a"
-" job may be set up before its first run."
-msgstr ""
-
-#, python-format
-msgid "Severity of %(type)s"
-msgstr ""
-
-msgid "Severity per type"
-msgstr ""
-
-msgid "Severity saved."
-msgstr ""
-
-msgid "Shown instead of the name (optional)."
-msgstr ""
-
-msgid "Start maintenance"
-msgstr ""
-
-msgid "The source's"
-msgstr ""
-
-msgid "Unknown type or severity."
-msgstr ""
-
-msgid "Who reports its runs, e.g. backup"
-msgstr ""
-
-msgid "default"
-msgstr ""
-
-msgid "e.g. a host"
-msgstr ""
-
-msgid "End maintenance"
-msgstr ""
-
 msgid "«every 15m», «every 6h», daily times «02:00, 14:00» or on weekdays «mon-fri 08:00». Empty: no schedule."
 msgstr ""
 
-msgid "Active"
-msgstr ""
-
-msgid "Add an object"
-msgstr ""
-
-msgid "Address (empty: the key)"
-msgstr ""
-
-msgid "Adopt"
-msgstr ""
-
-msgid "All"
-msgstr ""
-
-msgid "All kinds"
-msgstr ""
-
-msgid "An object can't depend on itself."
-msgstr ""
-
-msgid "An object needs a key."
-msgstr ""
-
-msgid "An object with this key exists already."
-msgstr ""
-
-#, python-format
-msgid "Check: %(check)s"
-msgstr ""
-
-msgid "Checks"
-msgstr ""
-
-msgid "Container"
-msgstr ""
-
-msgid "Depends on"
-msgstr ""
-
-msgid "Found, not adopted"
-msgstr ""
-
-msgid "Guest"
-msgstr ""
-
-msgid "Host"
-msgstr ""
-
-msgid "Key"
-msgstr ""
-
-msgid "Key, name, depends on"
-msgstr ""
-
-msgid "Keys of other objects, comma separated (set by hand; those of a provider are added)."
-msgstr ""
-
-msgid "Monitored object"
-msgstr ""
-
-msgid "Monitored objects"
-msgstr ""
-
-msgid "No object fits the filter."
-msgstr ""
-
-msgid "No object yet."
-msgstr ""
-
-msgid "Object"
-msgstr ""
-
-#, python-format
-msgid "Object %(name)s"
-msgstr ""
-
-msgid "Object adopted."
-msgstr ""
-
-msgid "Object removed."
-msgstr ""
-
-msgid "Object saved."
-msgstr ""
-
-msgid "Object switched off."
-msgstr ""
-
-msgid "Object switched on."
-msgstr ""
-
-msgid "Objects"
-msgstr ""
-
-msgid "Origin"
-msgstr ""
-
-msgid "Ping"
-msgstr ""
-
-#, python-format
-msgid "Remove %(name)s? Its events stay (without an object)."
-msgstr ""
-
-msgid "Service"
-msgstr ""
-
-msgid "Shown instead of the key (optional)."
-msgstr ""
-
-msgid "State"
-msgstr ""
-
-msgid "Switched off"
-msgstr ""
-
-msgid "The checks are not readable."
-msgstr ""
-
-msgid "The object is gone."
-msgstr ""
-
-msgid "The subject of its events, e.g. a host name (lower case)."
-msgstr ""
-
-msgid "URL"
-msgstr ""
-
-msgid "Unknown"
-msgstr ""
-
-msgid "Unknown kind of object."
-msgstr ""
-
-#, python-format
-msgid "Unknown object it depends on: %(keys)s"
-msgstr ""
-
-msgid "Website"
-msgstr ""
-
-msgid ""
-"What is watched: an event belongs to the object of its subject. What depends on what files events into incidents and "
-"extends maintenance; an object shared with a role shows its events to that role. Objects a provider found stay "
-"«found» until you adopt them; without being adopted they go once no provider names them any more."
-msgstr ""
-
-msgid "by hand"
-msgstr ""
-
-msgid "found"
-msgstr ""
-
-msgid "Search"
-msgstr ""
-
-#, python-format
-msgid "From the providers: %(keys)s"
-msgstr ""
-
-msgid "Reaction"
-msgstr ""
-
-#, python-format
-msgid "%(days)s d %(hours)s h"
-msgstr ""
-
-#, python-format
-msgid "%(hours)s h %(minutes)s min"
-msgstr ""
-
-#, python-format
-msgid "%(minutes)s min"
-msgstr ""
-
-#, python-format
-msgid "Began %(start)s, resolved %(end)s, after %(duration)s"
-msgstr ""
-
-msgid "Concerns"
-msgstr ""
-
-msgid "Problem resolved"
-msgstr ""
