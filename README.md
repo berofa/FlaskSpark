@@ -1668,7 +1668,8 @@ a `flaskspark.core.theme.Branding` with `tokens` (custom properties the layout w
 after `theme.css`; names `--lower-case`, values without `; { } < > \`) and other SVG logos (`logo_svg`,
 `logo_svg_dark`; markup, checked like inline logos): inline with `logo_inline`, else an `<img>` with the SVG as a data
 URI (browsers render SVG filters, e.g. an outline, in an image sharper than inline). It is asked for every page; later modules win, a module that fails is
-left out (logged).
+left out (logged). A page brought up to date without a reload (`refreshPage()` of `flaskspark/forms.js`, e.g. after
+«Save» in «Settings») takes over the new tokens and logos at once (`flaskspark/branding.js`).
 
 ```python
 from flaskspark.core.theme import Branding
