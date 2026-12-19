@@ -604,6 +604,28 @@ html.theme-dark {
   }
 }
 
+/* A filter bar above a list (a form of fields): the fields share equal columns as far as they fit and wrap onto
+   new rows, none narrower than --app-filter-field (enough for a prefixed date field); the buttons
+   (.app-filter-actions) stay together at the end of the last row. */
+.app-filter {
+  --_field: min(100%, var(--app-filter-field, 14rem));
+
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--_field), 1fr));
+  align-items: end;
+  gap: 0.5rem;
+
+  > * { min-inline-size: 0; }
+
+  > .app-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    grid-column: -2 / -1;
+  }
+}
+
 .app-muted { color: var(--bs-fg-3); }
 .app-cell-wide { min-inline-size: 16rem; } /* a table cell with a control that needs room (e.g. a select) */
 .app-mono { font-family: var(--bs-font-monospace, ui-monospace, monospace); }
