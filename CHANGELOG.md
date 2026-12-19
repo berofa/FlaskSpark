@@ -32,6 +32,9 @@ All notable changes to this project are documented in this file.
   of the source.
 
 ### Changed
+- Discovery reads the installed entry points once per process, for all of FlaskSpark's groups in one pass (again
+  after `importlib.invalidate_caches()` or a changed `sys.path`): pages that ask for the modules often (settings,
+  accounts) no longer parse every distribution's metadata each time (#17).
 - The page's translations for scripts as a script of its own (`/api/i18n/script/<language>/<parts>/<digest>.js`,
   cached for a year, the address follows its content) instead of in every page: a page with many modules' texts
   shrinks by their catalogue on every visit (#15).
