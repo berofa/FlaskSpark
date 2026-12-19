@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import logging
 
-from flask import request
+from flask import request, url_for
 from flask_babel import gettext
 
 from flaskspark.core import config as _config, web
@@ -149,7 +149,76 @@ def context(cfg, theme, manifests, locales: list[str]) -> dict:
         # the catalogue of the page's module for flaskspark/i18n.js (a page may name others: {% set i18n_modules = [...] %})
         "i18n_page_parts": lambda: _i18n_page_parts(manifests),
         "i18n_catalogue": _i18n_catalogue,
+        "theme_logo": lambda dark=False, cls="": theme_logo(theme, manifests, dark, cls),
+        "theme_tokens": lambda: theme_tokens(manifests),
     }
+
+
+def _brandings(manifests) -> list:
+    out = []
+    for module in manifests:
+        try:
+            branding = module.branding()
+        except Exception as exc:  # noqa: BLE001 - the page must render with the theme as it is
+            logging.getLogger(__name__).warning("branding of %s: %s", module.NAME, exc)
+            continue
+        if branding is not None:
+            out.append(branding)
+    return out
+
+
+def theme_tokens(manifests) -> str:
+    """The modules' custom properties over theme.css as declarations ("" for none); invalid ones are left out."""
+    from flaskspark.core import theme as _theme
+
+    tokens = {}
+    for branding in _brandings(manifests):
+        tokens.update(branding.tokens or {})
+    try:
+        return _theme.tokens_css(tokens)
+    except ValueError as exc:
+        logging.getLogger(__name__).warning("theme tokens: %s", exc)
+        return _theme.tokens_css({k: v for k, v in tokens.items() if _valid_token(k, v)})
+
+
+def _valid_token(name, value) -> bool:
+    from flaskspark.core import theme as _theme
+
+    try:
+        _theme.tokens_css({name: value})
+        return True
+    except ValueError:
+        return False
+
+
+_logo_count = 0
+
+
+def theme_logo(theme, manifests, dark: bool = False, cls: str = ""):
+    """The logo as markup for the page: inline SVG (theme.yaml logo_inline, an .svg or a module's Branding), else an
+    <img>. Every copy gets its own id prefix."""
+    from markupsafe import Markup, escape
+
+    from flaskspark.core import theme as _theme
+
+    css = f"brand-logo brand-logo--{'dark' if dark else 'light'} {cls}".strip()
+    src = url_for("theme.static", filename="images/" + (theme.logo_dark if dark else theme.logo))
+    img = Markup(f'<img src="{escape(src)}" alt="{escape(theme.title)}" class="{escape(css)}">')
+    if not theme.logo_inline:
+        return img
+    svg = ""
+    for branding in _brandings(manifests):
+        svg = (branding.logo_svg_dark if dark else branding.logo_svg) or branding.logo_svg or svg
+    svg = svg or _theme.logo_svg(theme, dark)
+    if not svg:
+        return img
+    global _logo_count
+    _logo_count += 1
+    try:
+        return Markup(_theme.svg_markup(svg, f"lg{_logo_count}-", css, theme.title))
+    except ValueError as exc:
+        logging.getLogger(__name__).warning("inline logo: %s", exc)
+        return img
 
 
 def _i18n_page_parts(manifests) -> list[str]:

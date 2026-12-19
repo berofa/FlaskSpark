@@ -262,6 +262,12 @@ class Module(ABC):
         """Jinja globals its templates need (name -> value or function)."""
         return {}
 
+    def branding(self):
+        """Its changes to the brand at run time, asked for every page (flaskspark.core.theme.Branding: custom
+        properties over theme.css, other SVG logos for a theme with logo_inline), or None. E.g. colours the admins
+        choose in the settings. Later modules win."""
+        return None
+
     def nav_disabled(self) -> tuple[str, ...]:
         """Hrefs of menu entries (of any module) that can't be used right now, asked for every page (e.g. pages that
         need a device the visitor has not connected): shown greyed out and not clickable (aria-disabled). A script of

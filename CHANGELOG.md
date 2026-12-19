@@ -5,6 +5,10 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Inline SVG logos: `logo_inline: true` in `theme.yaml` puts SVG logos into the page instead of an `<img>`, so they may
+  use the theme's custom properties and follow the colour mode (ids prefixed per copy, unsafe content refused).
+- `Module.branding()`: a module changes the brand at run time (`flaskspark.core.theme.Branding`: custom properties
+  written after `theme.css`, other SVG logos for a theme with `logo_inline`).
 - Helper class `app-filter` (with `app-filter-actions`): a filter bar above a list whose fields wrap onto new rows
   in equal columns (`--app-filter-field`, default `14rem`) and whose buttons end the last row.
 

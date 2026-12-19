@@ -410,6 +410,16 @@ body.app-body {
   }
 }
 
+/* An inline SVG logo (theme.yaml logo_inline) keeps its aspect ratio from the viewBox. */
+svg.brand-logo {
+  overflow: visible;
+
+  .app-sidebar-brand & {
+    block-size: auto;
+    max-block-size: var(--app-brand-max-height);
+  }
+}
+
 /* One logo per colour mode. */
 .brand-logo--dark { display: none; }
 

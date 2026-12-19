@@ -28,6 +28,10 @@ Ziel: alles möglichst generisch, und was spezifisch ist, sauber getrennt dort, 
 - Muss ein Theme etwas am Layout ändern, das es nicht über ein Token kann (z.B. Kartenradius, Sidebar-Hintergrund,
   Stil des aktiven Menüeintrags), dann **ein neues, dokumentiertes Token in FlaskSpark** einführen (frame.css +
   README-Tabelle), statt Layout-Regeln im Theme zu überschreiben.
+- Logo als SVG mit `logo_inline: true` in `theme.yaml`: es steht direkt in der Seite und darf die Tokens des Themes
+  verwenden (`fill="var(--…)"`), folgt also Farbmodus und Tokens. Was eine App zur Laufzeit ändert (Farben aus den
+  Einstellungen, ein erzeugtes Logo), liefert ein Modul über `Module.branding()` (README «Themes»), nie per eigenem
+  `<style>` im Template.
 - Hell/dunkel über `light-dark()` in den Tokens; Regeln pro Modus nur, wo `light-dark()` nicht reicht (z.B.
   Verläufe: `html.theme-dark`/`html.theme-light`).
 
