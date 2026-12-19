@@ -3,6 +3,7 @@ modules add to pages, the templates of every page, the theme and the languages."
 
 from __future__ import annotations
 
+import hashlib
 import logging
 
 from flask import request, url_for
@@ -192,15 +193,41 @@ def _valid_token(name, value) -> bool:
         return False
 
 
+def logo_digest(svg: str) -> str:
+    """The name of a Branding logo's URL: its content's hash (a new logo, a new URL)."""
+    return hashlib.sha256(svg.encode()).hexdigest()[:16]
+
+
+def _safe_logo(svg: str, warn: bool = False) -> bool:
+    from flaskspark.core import theme as _theme
+
+    try:
+        _theme.svg_markup(svg, "x-")  # the same checks as inline
+    except ValueError as exc:
+        if warn:
+            logging.getLogger(__name__).warning("branding logo: %s", exc)
+        return False
+    return True
+
+
+def branding_logos(manifests) -> dict[str, str]:
+    """The SVG logos the modules brand with now (Module.branding()), safe ones only: digest -> SVG."""
+    out = {}
+    for branding in _brandings(manifests):
+        for svg in (branding.logo_svg, branding.logo_svg_dark):
+            if svg and _safe_logo(svg):
+                out[logo_digest(svg)] = svg
+    return out
+
+
 _logo_count = 0
 
 
 def theme_logo(theme, manifests, dark: bool = False, cls: str = ""):
-    """The logo as markup for the page. A module's Branding SVG: inline with theme.yaml logo_inline, else an <img> with
-    the SVG as a data URI (browsers render SVG filters in an image sharper than inline). No Branding: inline SVG of the
-    theme with logo_inline, else an <img> of the theme's file. Every inline copy gets its own id prefix."""
-    import base64
-
+    """The logo as markup for the page. A module's Branding SVG: inline with theme.yaml logo_inline, else an <img> of
+    its own URL (/theme/branding/<digest>.svg, branding_logos(); browsers render SVG filters in an image sharper than
+    inline, and cache it). No Branding: inline SVG of the theme with logo_inline, else an <img> of the theme's file.
+    Every inline copy gets its own id prefix."""
     from markupsafe import Markup, escape
 
     from flaskspark.core import theme as _theme
@@ -217,12 +244,9 @@ def theme_logo(theme, manifests, dark: bool = False, cls: str = ""):
     if not theme.logo_inline:
         if not svg:
             return img
-        try:
-            _theme.svg_markup(svg, "x-")  # the same checks as inline
-        except ValueError as exc:
-            logging.getLogger(__name__).warning("branding logo: %s", exc)
+        if not _safe_logo(svg, warn=True):
             return img
-        return image("data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode())
+        return image(url_for("theme.branding_logo", digest=logo_digest(svg)))
     svg = svg or _theme.logo_svg(theme, dark)
     if not svg:
         return img

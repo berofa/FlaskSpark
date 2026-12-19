@@ -116,18 +116,41 @@ def test_layout_inline_logo_and_tokens(client, app, monkeypatch, tmp_path):
 
 
 def test_layout_branding_logo_as_image_without_logo_inline(app, monkeypatch):
-    """Without logo_inline a module's SVG logo is an <img> with a data URI (SVG filters stay sharp), checked first."""
-    import base64
-
+    """Without logo_inline a module's SVG logo is an <img> of its own URL (SVG filters stay sharp, the browser caches
+    it, the page does not carry it), checked first."""
     plain = replace(theme.load(config.load()), logo="logo.svg", logo_dark="logo.svg", logo_inline=False)
     monkeypatch.setattr(navigation, "_brandings", lambda manifests: [theme.Branding(logo_svg=LOGO)])
     with app.test_request_context("/"):
         logo = str(navigation.theme_logo(plain, [], dark=True, cls="x"))
-    src = re.search(r'<img src="data:image/svg\+xml;base64,([^"]+)"', logo).group(1)
-    assert base64.b64decode(src).decode() == LOGO and 'class="brand-logo brand-logo--dark x"' in logo
+    assert "data:" not in logo and 'class="brand-logo brand-logo--dark x"' in logo
+    assert re.match(r'<img src="/theme/branding/[0-9a-f]{16}\.svg"', logo)
     monkeypatch.setattr(navigation, "_brandings", lambda manifests: [theme.Branding(logo_svg="<svg><script/></svg>")])
     with app.test_request_context("/"):
         assert str(navigation.theme_logo(plain, [])).startswith('<img src="/theme/images/logo.svg"')
+
+
+def test_branding_logo_is_served_while_a_module_brands_with_it(client, monkeypatch):
+    dark = LOGO.replace("100 30", "100 31")
+    brandings = [theme.Branding(logo_svg=LOGO, logo_svg_dark=dark)]
+    monkeypatch.setattr(navigation, "_brandings", lambda manifests: brandings)
+    html = client.get("/").get_data(as_text=True)
+    srcs = set(re.findall(r'<img src="(/theme/branding/[0-9a-f]{16}\.svg)"', html))
+    assert len(srcs) == 2 and "data:image/svg" not in html
+    for src in srcs:
+        response = client.get(src)
+        assert response.status_code == 200 and response.mimetype == "image/svg+xml"
+        assert response.get_data(as_text=True) in (LOGO, dark)
+        assert "immutable" in response.headers["Cache-Control"]
+        assert "sandbox" in response.headers["Content-Security-Policy"]
+        assert response.headers["X-Content-Type-Options"] == "nosniff"
+        assert "Set-Cookie" not in response.headers
+    assert client.get("/theme/branding/0123456789abcdef.svg").status_code == 404
+    brandings[:] = [theme.Branding(logo_svg="<svg><script/></svg>")]  # unsafe: never served
+    import hashlib
+    unsafe = hashlib.sha256(b"<svg><script/></svg>").hexdigest()[:16]
+    assert client.get(f"/theme/branding/{unsafe}.svg").status_code == 404
+    brandings.clear()  # the module no longer brands with them
+    assert all(client.get(src).status_code == 404 for src in srcs)
 
 
 def test_layout_renders_run_time_tokens(client, monkeypatch):
