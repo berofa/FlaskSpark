@@ -15,9 +15,10 @@
  * - <form data-fetch>: submitForm() on submit, for every such form of the page (this module only has to be loaded),
  *   also in the rows of a <ui-table> (flaskspark/shadow-events.js).
  * - refreshPage(selector = "main"): the content of `selector` as the server renders the page now (morph: no reload,
- *   no flicker, focus and scroll positions stay).
+ *   no flicker, focus and scroll positions stay), and the page's brand (run-time tokens and logos, branding.js).
  */
 import { morph } from "webcomponents/core/morph.js";
+import { syncBranding } from "flaskspark/branding.js";
 import { notice, request } from "flaskspark/ui.js";
 import { preload, t } from "flaskspark/i18n.js";
 import { listenEverywhere } from "flaskspark/shadow-events.js";
@@ -56,6 +57,7 @@ export async function refreshPage(selector = "main") {
   const fresh = page.querySelector(selector);
   const current = document.querySelector(selector);
   if (fresh && current) morph(current, fresh.innerHTML);
+  syncBranding(document, page);  // a changed logo or accent (settings of a module) at once
 }
 
 /** Where a form's error shows: in a dialog a box above the form (made once), else the form (a toast). */

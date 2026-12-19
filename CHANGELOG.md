@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file.
 - Compression: the web app sends HTML, JS, CSS, JSON and SVG gzipped (`webcomponents.delivery.install_compression`,
   static files compressed once and kept in memory, weak ETags); a page with its modules comes to about a quarter of
   the bytes. `config.yaml` `app.compress: false` switches it off.
+- `refreshPage()` (`flaskspark/forms.js`) also takes over the page's brand (run-time tokens and logos of
+  `Module.branding()`, `flaskspark/branding.js`): a logo or accent changed in «Settings» shows at once, without a reload.
 - `Setting(default_from=…)`: the default of a setting when `config.yaml` has none, from the configuration (e.g. a
   colour of the theme in use); the settings page shows it like a default of `config.yaml`.
 - Setting kind `colour` (`"#rrggbb"`, stored in lower case): the settings page shows a colour picker with the colour
