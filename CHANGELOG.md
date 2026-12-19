@@ -10,7 +10,8 @@ All notable changes to this project are documented in this file.
 - Inline SVG logos: `logo_inline: true` in `theme.yaml` puts SVG logos into the page instead of an `<img>`, so they may
   use the theme's custom properties and follow the colour mode (ids prefixed per copy, unsafe content refused).
 - `Module.branding()`: a module changes the brand at run time (`flaskspark.core.theme.Branding`: custom properties
-  written after `theme.css`, other SVG logos for a theme with `logo_inline`).
+  written after `theme.css`, other SVG logos: inline with `logo_inline`, else an `<img>` with a data URI, which keeps
+  SVG filters sharp).
 - The result of a job started by hand: an event `job.start` (same source and subject as the job's `job.run`, data
   `{"user_id": <id>}`) makes the first run after it (within `jobs.MANUAL_RESULT_HOURS`, 6 h) go to that user, an ok
   run (log) as an info, by their own rules; without a rule for its severity their base rule of the next more severe
