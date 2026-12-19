@@ -199,8 +199,9 @@ def test_language_cookie_and_safe_redirect(client):
 
 def test_sessions_live_on_the_server(app):
     from flask import session
+    from flask_session.base import ServerSideSessionInterface
 
-    assert type(app.session_interface).__module__.startswith("flask_session")
+    assert isinstance(app.session_interface, ServerSideSessionInterface)
     with app.test_request_context("/"):
         session["secret"] = "not-in-the-cookie"
         response = app.make_response("ok")

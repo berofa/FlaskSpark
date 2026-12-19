@@ -343,7 +343,13 @@ be compiled (a test keeps it that way). What SCSS used to do, native CSS does:
   — every HTML answer gets `<link rel="modulepreload">` for all modules its
   module scripts import (also through the import map) and `<link rel="preload"
   as="fetch">` for the components' stylesheets: one round trip instead of one per
-  import level. Install it after Flask-Compress.
+  import level.
+- `delivery.install_compression(app)` — gzips the text answers (HTML, JS, CSS,
+  JSON, SVG) of a known length for browsers that accept it; static files are
+  compressed once and kept in memory (`COMPRESS_CACHE_BYTES`), their ETag
+  becomes weak so conditional requests still get a 304. Streams, ranges and
+  HEAD stay as they are. It wraps `app.wsgi_app`, so it sees the pages after
+  `install_preload`.
 - Several directories under one URL prefix (e.g. FlaskSpark module packages, `FlaskSpark.static_dirs`): pass a
   list in lookup order, `version_static(app, "static", dirs)` and `install_preload(app, {"/static/": dirs, …})`.
 - `normalize_layout`, `default_layout`, `build_unit_areas` — server-side grid

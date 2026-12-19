@@ -12,6 +12,10 @@ page (no-cache) and discovers the imports one level after the other, a round tri
   scripts import (directly or not, also through the page's import map) and <link rel="preload" as="fetch"> for
   the stylesheets the modules load with new URL("./x.css", import.meta.url): the browser loads them in parallel
   instead of level by level. trees maps URL prefixes to directories ({"/static/": app.static_folder, …}).
+- install_compression(app): answers of a known length in a text type (HTML, JS, CSS, JSON, SVG, …) go out
+  gzipped to browsers that accept it, about a quarter of the bytes. Answers with an ETag (static files) are
+  compressed once and kept in memory (COMPRESS_CACHE_BYTES); their ETag becomes weak (W/…), so conditional
+  requests still get a 304. Streams (no Content-Length, e.g. server-sent events), ranges and HEAD stay as they are.
 
 A URL prefix may be served from several directories (e.g. FlaskSpark's module packages, FlaskSpark.static_dirs):
 pass a list, in lookup order, to version_static and as a value in trees; the first directory with the file wins.
@@ -21,6 +25,7 @@ create_blueprint() versions the webcomponents tree by default.
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import posixpath
@@ -215,3 +220,117 @@ def install_preload(app, trees: dict) -> None:
         links += "".join(f'<link rel="preload" as="fetch" crossorigin href="{u}">' for u in styles)
         response.set_data(html[:head] + links + html[head:])
         return response
+
+
+COMPRESS_MIN_BYTES = 1024
+COMPRESS_LEVEL = 6
+COMPRESS_CACHE_BYTES = 64 * 1024 * 1024
+_COMPRESSIBLE = ("text/", "application/javascript", "application/json", "application/xml", "application/manifest+json",
+                 "application/ld+json", "image/svg+xml")
+
+
+def _accepts_gzip(header: str) -> bool:
+    for part in header.split(","):
+        name, _, params = part.strip().partition(";")
+        if name.strip().lower() in ("gzip", "*"):
+            q = params.strip()
+            return not (q.startswith("q=") and q[2:].strip() in ("0", "0.0", "0.00", "0.000"))
+    return False
+
+
+class _GzipMiddleware:
+    """WSGI middleware of install_compression (see the module doc)."""
+
+    def __init__(self, app, minimum: int, level: int, cache_bytes: int):
+        self.app = app
+        self.minimum = minimum
+        self.level = level
+        self.cache_bytes = cache_bytes
+        self.cache: dict[tuple[str, str], bytes] = {}  # (path?query, ETag) -> gzipped body, oldest first
+        self.cached = 0
+        self.lock = threading.Lock()
+
+    def __call__(self, environ, start_response):
+        if (environ.get("REQUEST_METHOD") not in ("GET", "POST") or environ.get("HTTP_RANGE")
+                or not _accepts_gzip(environ.get("HTTP_ACCEPT_ENCODING", ""))):
+            return self.app(environ, start_response)
+        captured: dict = {}
+        written: list[bytes] = []
+
+        def capture(status, headers, exc_info=None):
+            if exc_info is not None and captured:
+                raise exc_info[1].with_traceback(exc_info[2])
+            captured.update(status=status, headers=headers, exc_info=exc_info)
+            return written.append  # the old write() callable: kept in front of the body
+
+        result = self.app(environ, capture)
+        status, headers = captured.get("status", ""), captured.get("headers") or []
+        if not self._compressible(status, headers):
+            start_response(status, headers, captured.get("exc_info"))
+            return [*written, *result] if written else result
+        etag = next((v for k, v in headers if k.lower() == "etag"), "")
+        key = (environ.get("PATH_INFO", "") + "?" + environ.get("QUERY_STRING", ""), etag)
+        body = self.cache.get(key) if etag else None
+        if body is None:
+            try:
+                raw = b"".join([*written, *result])
+            finally:
+                if hasattr(result, "close"):
+                    result.close()
+            body = gzip.compress(raw, self.level, mtime=0)
+            if len(body) >= len(raw):  # nothing gained: as it is
+                start_response(status, headers, captured.get("exc_info"))
+                return [raw]
+            if etag:
+                self._keep(key, body)
+        elif hasattr(result, "close"):
+            result.close()
+        out = []
+        vary = []
+        for k, v in headers:
+            low = k.lower()
+            if low == "content-length":
+                continue
+            if low == "etag":
+                v = v if v.startswith("W/") else f"W/{v}"
+            if low == "vary":
+                vary.extend(p.strip() for p in v.split(",") if p.strip())
+                continue
+            out.append((k, v))
+        if not any(p.lower() == "accept-encoding" for p in vary):
+            vary.append("Accept-Encoding")
+        out += [("Vary", ", ".join(vary)), ("Content-Encoding", "gzip"), ("Content-Length", str(len(body)))]
+        start_response(status, out, captured.get("exc_info"))
+        return [body]
+
+    def _compressible(self, status: str, headers: list) -> bool:
+        if not status.startswith("200"):
+            return False
+        values = {k.lower(): v for k, v in headers}
+        if "content-encoding" in values or "no-transform" in values.get("cache-control", "").lower():
+            return False
+        try:
+            if int(values.get("content-length", "")) < self.minimum:
+                return False
+        except ValueError:
+            return False  # a stream, or a length nobody knows
+        kind = values.get("content-type", "").split(";")[0].strip().lower()
+        return kind.startswith(_COMPRESSIBLE) and kind != "text/event-stream"
+
+    def _keep(self, key: tuple[str, str], body: bytes) -> None:
+        if len(body) > self.cache_bytes // 8:
+            return
+        with self.lock:
+            if key in self.cache:
+                return
+            self.cache[key] = body
+            self.cached += len(body)
+            while self.cached > self.cache_bytes and self.cache:
+                self.cached -= len(self.cache.pop(next(iter(self.cache))))
+
+
+def install_compression(app, minimum: int = COMPRESS_MIN_BYTES, level: int = COMPRESS_LEVEL,
+                        cache_bytes: int = COMPRESS_CACHE_BYTES) -> None:
+    """Gzip the app's text answers (see the module doc): wraps app.wsgi_app, so it sees every answer as it leaves the
+    app, after all after_request handlers (e.g. install_preload's)."""
+    app.wsgi_app = _GzipMiddleware(app.wsgi_app, minimum, level, cache_bytes)

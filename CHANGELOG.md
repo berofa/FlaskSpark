@@ -5,6 +5,9 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Compression: the web app sends HTML, JS, CSS, JSON and SVG gzipped (`webcomponents.delivery.install_compression`,
+  static files compressed once and kept in memory, weak ETags); a page with its modules comes to about a quarter of
+  the bytes. `config.yaml` `app.compress: false` switches it off.
 - Setting kind `colour` (`"#rrggbb"`, stored in lower case): the settings page shows a colour picker with the colour
   in effect.
 - Inline SVG logos: `logo_inline: true` in `theme.yaml` puts SVG logos into the page instead of an `<img>`, so they may
@@ -25,6 +28,11 @@ All notable changes to this project are documented in this file.
   so they fit into a filter bar next to them.
 - Event log: `query(kinds=[(source, type), …])` filters by several kinds at once; type `None` stands for every type
   of the source.
+
+### Changed
+- Static files (`/static/…`, `/webcomponents/…`, `/theme/…`) no longer read and write the server-side session: no
+  `Set-Cookie` and no `Vary: Cookie` on them (the browser cached them per cookie, and every file of a page rewrote the
+  session file).
 
 ## [1.6.2] - 2026-12-18
 
