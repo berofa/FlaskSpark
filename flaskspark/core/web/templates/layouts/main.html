@@ -31,7 +31,11 @@
   {#- Only with the core's context (an app that renders this layout with a context of its own gets no catalogue). #}
   {% if i18n_catalogue is defined and i18n_page_parts is defined %}
     {% set i18n_parts = i18n_modules if i18n_modules is defined else i18n_page_parts() %}
-    <script type="application/json" id="flaskspark-i18n">{{ i18n_catalogue(i18n_parts) | tojson }}</script>
+    {#- As a script of its own (cached for a year, the address follows its content); deferred, it runs before the
+        module scripts of the page, which run in document order after it. Without one: in the page. #}
+    {% set i18n_src = i18n_script(i18n_parts) if i18n_script is defined else "" %}
+    {% if i18n_src %}<script defer src="{{ i18n_src }}" id="flaskspark-i18n-script"></script>
+    {%- else %}<script type="application/json" id="flaskspark-i18n">{{ i18n_catalogue(i18n_parts) | tojson }}</script>{% endif %}
   {% endif %}
   {#- The stored colour mode before the first paint; webcomponents' theme.js takes over afterwards. A page that fixes
       its mode (<html data-theme-fixed="dark">, e.g. a screen) neither reads nor stores the choice. #}

@@ -149,7 +149,18 @@ def test_the_catalogue_of_a_part_for_scripts(client):
     assert client.post("/api/i18n", json={"keys": ["Saved"]}, headers=de).get_json() == {"Saved": "Gespeichert"}
 
 
-def _page_catalogue(html: str) -> dict:
+def _script_catalogue(body: str) -> dict:
+    prefix = "(globalThis.flasksparkI18nCatalogues ||= []).push("
+    assert body.startswith(prefix)
+    return json.loads(body[len(prefix):body.index(");\n")])
+
+
+def _page_catalogue(html: str, client=None, headers=None) -> dict:
+    """The catalogue the layout gives the page: as a script of its own (fetched with client), else in the page."""
+    src = re.search(r'<script defer src="([^"]+)" id="flaskspark-i18n-script">', html)
+    if src:
+        assert client is not None
+        return _script_catalogue(client.get(src.group(1), headers=headers or {}).get_data(as_text=True))
     found = re.search(r'<script type="application/json" id="flaskspark-i18n">(.*?)</script>', html, re.S)
     assert found, "the layout has no catalogue"
     return json.loads(found.group(1))
@@ -158,11 +169,12 @@ def _page_catalogue(html: str) -> dict:
 def test_the_layout_brings_the_catalogue_of_the_pages_module(app, client):
     from flaskspark.core.web.views.i18n import page_parts
 
-    html = client.get("/demo/notes", headers={"Accept-Language": "de"}).get_data(as_text=True)
-    data = _page_catalogue(html)
+    de = {"Accept-Language": "de"}
+    html = client.get("/demo/notes", headers=de).get_data(as_text=True)
+    data = _page_catalogue(html, client, de)
     assert data["language"] == "de" and data["plural"] == "(n != 1)"
     assert data["texts"] == {}  # the demo module has no catalogue of its own
-    home = _page_catalogue(client.get("/", headers={"Accept-Language": "de"}).get_data(as_text=True))
+    home = _page_catalogue(client.get("/", headers=de).get_data(as_text=True), client, de)
     assert home["language"] == "de"
     from flaskspark.core import config, modules
 
@@ -171,6 +183,47 @@ def test_the_layout_brings_the_catalogue_of_the_pages_module(app, client):
         assert page_parts(manifests) == ["demo"]
     with app.test_request_context("/settings"):
         assert page_parts(manifests) == []  # the core's own page
+
+
+def test_the_page_catalogue_is_a_script_cached_while_its_content_holds(client):
+    de = {"Accept-Language": "de"}
+    html = client.get("/settings", headers=de).get_data(as_text=True)
+    assert 'id="flaskspark-i18n"' not in html  # no longer in the page
+    src = re.search(r'<script defer src="([^"]+)" id="flaskspark-i18n-script">', html).group(1)
+    assert re.fullmatch(r"/api/i18n/script/de/-/[0-9a-f]{16}\.js", src)
+    # deferred, before the page's module scripts (they run in document order after it)
+    assert html.index(src) < html.index('type="module"')
+    response = client.get(src, headers={"Accept-Language": "en"})  # the address names the language, not the browser
+    assert response.status_code == 200 and response.mimetype == "text/javascript"
+    assert "immutable" in response.headers["Cache-Control"] and "private" in response.headers["Cache-Control"]
+    assert _script_catalogue(response.get_data(as_text=True))["language"] == "de"
+    # an old address (other content): the current catalogue, not kept
+    stale = client.get(src.rsplit("/", 1)[0] + "/0000000000000000.js")
+    assert stale.status_code == 200 and "no-cache" in stale.headers["Cache-Control"]
+    assert stale.get_data() == response.get_data()
+    # another language: another address; one the app doesn't offer: none
+    english = re.search(r'<script defer src="([^"]+)"', client.get("/settings", headers={"Accept-Language": "en"})
+                        .get_data(as_text=True)).group(1)
+    assert english != src and "/script/en/" in english
+    assert client.get(src.replace("/script/de/", "/script/xx/")).status_code == 404
+
+
+def test_the_catalogue_script_keeps_text_out_of_script_end_tags(app):
+    from flaskspark.core.web.views import i18n
+
+    with app.test_request_context("/"):
+        body, _ = i18n._script("de", ("core",))
+    assert "</" not in body
+
+
+def test_without_a_script_the_catalogue_stays_in_the_page(client, monkeypatch):
+    from flaskspark.core.web.views import i18n
+
+    def broken(parts):
+        raise RuntimeError("no catalogue")
+    monkeypatch.setattr(i18n, "script_url", broken)
+    html = client.get("/settings", headers={"Accept-Language": "de"}).get_data(as_text=True)
+    assert _page_catalogue(html)["language"] == "de"
 
 
 # --- the extractor for scripts ----------------------------------------------------------------------------------------
