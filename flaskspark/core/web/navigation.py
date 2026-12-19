@@ -195,20 +195,33 @@ _logo_count = 0
 
 
 def theme_logo(theme, manifests, dark: bool = False, cls: str = ""):
-    """The logo as markup for the page: inline SVG (theme.yaml logo_inline, an .svg or a module's Branding), else an
-    <img>. Every copy gets its own id prefix."""
+    """The logo as markup for the page. A module's Branding SVG: inline with theme.yaml logo_inline, else an <img> with
+    the SVG as a data URI (browsers render SVG filters in an image sharper than inline). No Branding: inline SVG of the
+    theme with logo_inline, else an <img> of the theme's file. Every inline copy gets its own id prefix."""
+    import base64
+
     from markupsafe import Markup, escape
 
     from flaskspark.core import theme as _theme
 
     css = f"brand-logo brand-logo--{'dark' if dark else 'light'} {cls}".strip()
-    src = url_for("theme.static", filename="images/" + (theme.logo_dark if dark else theme.logo))
-    img = Markup(f'<img src="{escape(src)}" alt="{escape(theme.title)}" class="{escape(css)}">')
-    if not theme.logo_inline:
-        return img
+
+    def image(src: str):
+        return Markup(f'<img src="{escape(src)}" alt="{escape(theme.title)}" class="{escape(css)}">')
+
+    img = image(url_for("theme.static", filename="images/" + (theme.logo_dark if dark else theme.logo)))
     svg = ""
     for branding in _brandings(manifests):
         svg = (branding.logo_svg_dark if dark else branding.logo_svg) or branding.logo_svg or svg
+    if not theme.logo_inline:
+        if not svg:
+            return img
+        try:
+            _theme.svg_markup(svg, "x-")  # the same checks as inline
+        except ValueError as exc:
+            logging.getLogger(__name__).warning("branding logo: %s", exc)
+            return img
+        return image("data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode())
     svg = svg or _theme.logo_svg(theme, dark)
     if not svg:
         return img

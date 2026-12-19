@@ -112,7 +112,22 @@ def test_layout_inline_logo_and_tokens(client, app, monkeypatch, tmp_path):
     assert plain.startswith("<svg") and "data-generated" not in plain  # the theme's own file
     no_inline = replace(inline, logo_inline=False)
     with app.test_request_context("/"):
-        assert str(navigation.theme_logo(no_inline, [])).startswith("<img")
+        assert str(navigation.theme_logo(no_inline, [])).startswith('<img src="/theme/images/logo.svg"')
+
+
+def test_layout_branding_logo_as_image_without_logo_inline(app, monkeypatch):
+    """Without logo_inline a module's SVG logo is an <img> with a data URI (SVG filters stay sharp), checked first."""
+    import base64
+
+    plain = replace(theme.load(config.load()), logo="logo.svg", logo_dark="logo.svg", logo_inline=False)
+    monkeypatch.setattr(navigation, "_brandings", lambda manifests: [theme.Branding(logo_svg=LOGO)])
+    with app.test_request_context("/"):
+        logo = str(navigation.theme_logo(plain, [], dark=True, cls="x"))
+    src = re.search(r'<img src="data:image/svg\+xml;base64,([^"]+)"', logo).group(1)
+    assert base64.b64decode(src).decode() == LOGO and 'class="brand-logo brand-logo--dark x"' in logo
+    monkeypatch.setattr(navigation, "_brandings", lambda manifests: [theme.Branding(logo_svg="<svg><script/></svg>")])
+    with app.test_request_context("/"):
+        assert str(navigation.theme_logo(plain, [])).startswith('<img src="/theme/images/logo.svg"')
 
 
 def test_layout_renders_run_time_tokens(client, monkeypatch):

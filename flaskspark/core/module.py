@@ -264,7 +264,7 @@ class Module(ABC):
 
     def branding(self):
         """Its changes to the brand at run time, asked for every page (flaskspark.core.theme.Branding: custom
-        properties over theme.css, other SVG logos for a theme with logo_inline), or None. E.g. colours the admins
+        properties over theme.css, other SVG logos), or None. E.g. colours the admins
         choose in the settings. Later modules win."""
         return None
 
