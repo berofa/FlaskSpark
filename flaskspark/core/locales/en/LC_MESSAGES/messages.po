@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FlaskSpark \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 12:22+0100\n"
+"POT-Creation-Date: 2026-12-19 13:18+0100\n"
 "PO-Revision-Date: 2026-11-13 16:19+0100\n"
 "Last-Translator: FlaskSpark\n"
 "Language: en\n"
@@ -2323,6 +2323,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{percent} of {size}"
+msgstr ""
+
+#, python-format
+msgid "«%(label)s»: a colour #rrggbb expected"
 msgstr ""
 
 #, python-format

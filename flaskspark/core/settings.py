@@ -17,6 +17,7 @@ from __future__ import annotations
 import copy
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -25,7 +26,7 @@ from .module import N_
 
 log = logging.getLogger(__name__)
 
-KINDS = ("int", "float", "bool", "str", "text", "time", "choice", "ints", "texts", "json")
+KINDS = ("int", "float", "bool", "str", "text", "time", "choice", "ints", "texts", "json", "colour")
 OFF = "off"  # the value of a "time" setting that is switched off
 PROTECTED = frozenset({"modules", "theme", "auth"})  # top-level keys of config.yaml never changed from the web app
 CHECK_SECONDS = 5.0  # how often a process looks for settings other processes changed
@@ -47,7 +48,8 @@ class Setting:
     path: where it is in config.yaml ("section.key", deeper too). label, help, group, unit: English source texts (N_()),
     translated when shown; settings of the same group share a box. kind: int | float | bool | str (also "text") |
     time ("HH:MM", or OFF) | choice (one of choices: values, or (value, label) pairs) | ints / texts (a list, comma
-    separated in the form) | json (a list or an object, as JSON in the form). min, max: bounds of a number (of every
+    separated in the form) | json (a list or an object, as JSON in the form) | colour ("#rrggbb", a colour picker in the
+    form). min, max: bounds of a number (of every
     number of "ints"). services: the names of the services that read it only when they start (a change needs their
     restart); () : it counts at once."""
 
@@ -196,7 +198,9 @@ EXPECTED = {
     "ints": N_("«%(label)s»: whole numbers expected, separated by commas"),
     "texts": N_("«%(label)s»: values expected, separated by commas"),
     "json": N_("«%(label)s»: valid JSON expected (a list or an object)"),
+    "colour": N_("«%(label)s»: a colour #rrggbb expected"),
 }
+COLOUR = re.compile(r"^#[0-9a-f]{6}$")
 FALSE = ("0", "false", "off", "no")
 
 
@@ -242,6 +246,10 @@ def clean(setting: Setting, raw: Any) -> Any:
                                       for x in items):
                 raise ValueError
             value = [int(x) for x in items] if kind == "ints" else [str(x).strip() for x in items]
+        elif kind == "colour":
+            value = str(text).lower()
+            if not COLOUR.match(value):
+                raise ValueError
         elif kind == "json":
             value = text if isinstance(text, (dict, list)) else json.loads(str(text))
             if not isinstance(value, (dict, list)):
