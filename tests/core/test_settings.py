@@ -6,6 +6,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import re
+
 import pytest
 
 from flaskspark.core import config, db, modules, settings
@@ -66,6 +68,8 @@ def test_a_setting_checks_its_definition():
     ("texts", "a, b c ,", ["a", "b c"]),
     ("json", '{"60": 3.0}', {"60": 3.0}),
     ("json", [1, {"a": 2}], [1, {"a": 2}]),
+    ("colour", " #E8800F ", "#e8800f"),
+    ("colour", "", None),
 ])
 def test_clean_values(kind, raw, value):
     assert settings.clean(Setting("demo.x", "X", kind), raw) == value
@@ -85,6 +89,9 @@ def test_clean_values(kind, raw, value):
     (Setting("demo.x", "X", "ints", min=1, max=5), "1, 6"),
     (Setting("demo.x", "X", "json"), "{broken"),
     (Setting("demo.x", "X", "json"), "3"),
+    (Setting("demo.x", "X", "colour"), "red"),
+    (Setting("demo.x", "X", "colour"), "#e8800"),
+    (Setting("demo.x", "X", "colour"), "#e8800f; x"),
 ])
 def test_clean_refuses(setting, raw):
     with pytest.raises(SettingError) as error:
@@ -229,6 +236,18 @@ def test_settings_page_shows_times_lists_and_json(client, clean_settings):
     section = config.load().section("demo")
     assert section["sizes"] == [5, 50] and section["ratios"] == {60: 4.5}
     assert 'value="5, 50"' in client.get("/settings").get_data(as_text=True)
+
+
+def test_settings_page_shows_a_colour_picker_with_the_colour_in_effect(client, clean_settings):
+    html = client.get("/settings").get_data(as_text=True)
+    box = re.search(r'<div[^>]*data-setting="demo.accent"[^>]*>.*?</ui-input>', html, re.S).group(0)
+    assert 'data-kind="colour"' in box and 'data-initial="#E8800F"' in box  # unchanged: nothing posted
+    assert '<ui-input name="demo.accent" type="color"' in box and 'value="#E8800F"' in box
+    assert client.post("/api/settings/config/demo", json={"values": {"demo.accent": "#2E8B57"}}).status_code == 200
+    assert config.load().section("demo")["accent"] == "#2e8b57"
+    assert 'value="#2e8b57"' in client.get("/settings").get_data(as_text=True)
+    response = client.post("/api/settings/config/demo", json={"values": {"demo.accent": "green"}})
+    assert response.status_code == 400 and config.load().section("demo")["accent"] == "#2e8b57"
 
 
 # --- «Data»: what modules no longer delivered left behind (flaskspark.core.leftovers) ----------------------------

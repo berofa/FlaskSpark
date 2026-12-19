@@ -39,7 +39,7 @@
   {%- set format = {"time": _("HH:MM or «off»"), "ints": _("comma separated"), "texts": _("comma separated"), "json": "JSON"}.get(f.kind) -%}
   {%- set help = (f.help ~ " · " if f.help else "") ~ (format ~ " · " if format else "") ~ _("Default: %(value)s", value=(default if default != "" else _("empty"))) ~ bounds -%}
   <div class="md:col-6" data-setting="{{ f.path }}" data-kind="{{ f.kind }}"
-       data-initial="{{ ('true' if f.effective else 'false') if f.kind == 'bool' else f.shown }}">
+       data-initial="{{ ('true' if f.effective else 'false') if f.kind == 'bool' else (f.effective or '#000000') if f.kind == 'colour' else f.shown }}">
     {% if f.kind == "bool" %}
       <ui-check switch name="{{ f.path }}" label="{{ label }}" description="{{ help }}"{% if f.effective %} checked{% endif %}></ui-check>
     {% elif f.kind == "choice" %}
@@ -49,6 +49,9 @@
           <option value="{{ choice.value }}"{% if f.changed and choice.value == f.shown %} selected{% endif %}>{{ choice.label }}</option>
         {% endfor %}
       </ui-select>
+    {% elif f.kind == "colour" %}
+      {#- a colour picker always has a colour: the one in effect (the default until changed) #}
+      <ui-input name="{{ f.path }}" type="color" label="{{ label }}" help="{{ help }}" value="{{ f.effective or '#000000' }}"></ui-input>
     {% elif f.kind == "json" %}
       <ui-textarea name="{{ f.path }}" label="{{ label }}" help="{{ help }}" rows="4" value="{{ f.shown }}"
                    placeholder="{{ f.default_shown }}" class="font-monospace"></ui-textarea>

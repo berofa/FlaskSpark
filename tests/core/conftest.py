@@ -36,6 +36,7 @@ demo:
   quiet_from: "22:00"
   sizes: [10, 20]
   ratios: {60: 3.0}
+  accent: "#E8800F"
 """,
     "src/modules/__init__.py": "",
     "src/modules/demo/__init__.py": '"""Demo module."""',
@@ -57,6 +58,7 @@ class Demo(Module):
         Setting("demo.quiet_from", N_("Quiet from"), "time", group=N_("More")),
         Setting("demo.sizes", N_("Page sizes"), "ints", group=N_("More"), min=1),
         Setting("demo.ratios", N_("Ratios"), "json", group=N_("More")),
+        Setting("demo.accent", N_("Accent"), "colour", group=N_("More")),
     )
     NAVIGATION = (NavItem(N_("Demo"), N_("Notes"), "/demo/notes", "demo", icon="journal", badge="demo-new"),)
     NAV_BADGES = (NavBadge("/demo/notes", "demo-open", "demo"), NavBadge("/demo/notes", "demo-admin", "admin"))

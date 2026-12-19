@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Setting kind `colour` (`"#rrggbb"`, stored in lower case): the settings page shows a colour picker with the colour
+  in effect.
 - Inline SVG logos: `logo_inline: true` in `theme.yaml` puts SVG logos into the page instead of an `<img>`, so they may
   use the theme's custom properties and follow the colour mode (ids prefixed per copy, unsafe content refused).
 - `Module.branding()`: a module changes the brand at run time (`flaskspark.core.theme.Branding`: custom properties
