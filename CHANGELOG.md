@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Helper class `app-filter` (with `app-filter-actions`): a filter bar above a list whose fields wrap onto new rows
+  in equal columns (`--app-filter-field`, default `14rem`) and whose buttons end the last row.
+
 ## [1.6.2] - 2026-12-18
 
 ### Changed

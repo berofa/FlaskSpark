@@ -1742,6 +1742,9 @@ Helper classes for pages (from `frame.css`):
 - `app-third` on children of `app-stack`: they share a row three by three from a container width of 1100px (two by two from 700px; every other child keeps the whole width), e.g. the cards of several modules on the start page
 - `app-area` on a child of `app-stack`: it begins a group of sections with a title of its own (more room above it; its `app-section-title` a little larger), e.g. «Hardware» on the start page
 - `app-toolbar` (with `app-grow`): a row of controls
+- `app-filter` (with `app-filter-actions` around the buttons): a filter bar above a list; the fields share equal
+  columns and wrap onto new rows, none narrower than `--app-filter-field` (default `14rem`, enough for a prefixed
+  date field); the buttons end the last row
 - `app-kpis` / `app-kpi`: key figures as small tiles in the page (`<ui-kpi-group>` / `<ui-kpi>` do the same with a
   line below, a trend and sizes, also inside shadow trees)
 - `app-log`: a log or console output (see `activityLog` below)
