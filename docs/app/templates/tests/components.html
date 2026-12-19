@@ -283,7 +283,7 @@
       <ui-combobox id="cb" name="pick" placeholder="Pick" search normalize style="--bs-menu-item-active-bg: rgb(7, 7, 7)">
         <ui-option value="a">Alpha</ui-option><ui-option value="z" label="Zurich">Zürich</ui-option><ui-option value="x" disabled>X</ui-option>
       </ui-combobox>
-      <ui-combobox id="cb-multi" name="many" multiple value="a,b" count-label="{n} chosen">
+      <ui-combobox id="cb-multi" name="many" multiple value="a,b" count-label="{n} chosen" clear-label="Show all">
         <ui-option value="a">A</ui-option><ui-option value="b">B</ui-option><ui-option value="c">C</ui-option>
       </ui-combobox>
     </form>
@@ -1219,6 +1219,17 @@
         && new FormData($("#cb-form")).getAll("many").join() === "a,b");
       cbm.shadowRoot.querySelector('[data-bs-value="c"]').click();
       check("multiple toggles an option", cbm.values.join() === "a,b,c" && new FormData($("#cb-form")).getAll("many").join() === "a,b,c");
+      check("multiple: the toggle's title lists the chosen labels", cbm.shadowRoot.querySelector(".combobox-toggle").title === "A, B, C");
+      const cbmChanges = [];
+      cbm.addEventListener("change", () => cbmChanges.push(cbm.values.join()));
+      const cbClear = cbm.shadowRoot.querySelector(".combobox-clear");
+      check("clear-label: a last menu item", cbClear?.textContent === "Show all" && !cbClear.disabled
+        && cbm.shadowRoot.querySelector(".menu").lastElementChild === cbClear);
+      cbClear.click();
+      check("clear-label clears the choice with a change", cbm.values.length === 0 && cbmChanges.join("|") === ""
+        && cbmChanges.length === 1 && new FormData($("#cb-form")).getAll("many").length === 0 && cbClear.disabled
+        && !cbm.shadowRoot.querySelector(".combobox-toggle").hasAttribute("title"));
+      check("clear-label only with multiple", !$("#cb").shadowRoot.querySelector(".combobox-clear"));
       $("#cb-plain").click();
       $("#cb-plain").nextElementSibling.querySelector(".menu-item").click();
       check("plain combobox markup with hidden input", $("#cb-plain").querySelector(".combobox-value").textContent === "P1"

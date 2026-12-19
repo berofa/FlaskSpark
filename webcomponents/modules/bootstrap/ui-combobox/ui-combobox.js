@@ -22,10 +22,12 @@ const CHECK = '<svg class="menu-item-check" part="check" width="16" height="16" 
  * <ui-option divider> a line.
  * Attributes: value (initial; several comma-separated), multiple, placeholder, search (a search field;
  * search-placeholder, no-results-label), normalize (search ignores accents), check (check marks), placement
- * ("bottom-start"), count-label ("{n} selected").
+ * ("bottom-start"), count-label ("{n} selected"), clear-label (multiple: a last menu item with this text clears the
+ * selection, e.g. "Show all" in a filter; disabled while nothing is chosen).
  * Properties: value (get / set), values (array). Methods: show(), hide(), toggle().
  * Events: ui-combobox:show / hide (cancelable), shown / hidden, ui-combobox:change {value, item}; change, input.
- * Parts: field, label, control (the toggle), value, caret, menu, item, check, search, no-results, help, feedback.
+ * Parts: field, label, control (the toggle), value, caret, menu, item, check, search, no-results, clear, help, feedback.
+ * With several values chosen the field shows count-label and its title lists the chosen labels.
  */
 export class UiCombobox extends FormControlElement {
   static stylesheets = [
@@ -34,7 +36,7 @@ export class UiCombobox extends FormControlElement {
     new URL("./ui-combobox.css", import.meta.url).href,
   ];
   static observedAttributes = [...FormControlElement.sharedAttributes, "multiple", "search", "search-placeholder", "no-results-label",
-    "normalize", "check", "placement", "count-label"];
+    "normalize", "check", "placement", "count-label", "clear-label"];
 
   #controller = null;
   #options = [];
@@ -117,9 +119,13 @@ export class UiCombobox extends FormControlElement {
       : "";
     const noResults = this.hasAttribute("search")
       ? `<div class="combobox-no-results d-none" part="no-results">${escapeHtml(this.getAttribute("no-results-label") || "No results found")}</div>` : "";
+    const clearLabel = this.hasAttribute("multiple") ? this.getAttribute("clear-label") : null;
+    const clear = clearLabel
+      ? `<hr class="menu-divider"><button type="button" class="menu-item combobox-clear" part="clear">${escapeHtml(clearLabel)}</button>`
+      : "";
     return `<button type="button" class="${classes} combobox-toggle" id="control" part="control" data-control ${attrs}>`
       + `<span class="combobox-value" part="value"></span>${CARET}</button>`
-      + `<div class="menu ${HOST_TOKENS_CLASS}" part="menu">${search}${items}${noResults}</div>`;
+      + `<div class="menu ${HOST_TOKENS_CLASS}" part="menu">${search}${items}${noResults}${clear}</div>`;
   }
 
   afterRender() {

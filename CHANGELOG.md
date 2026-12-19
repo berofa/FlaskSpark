@@ -11,6 +11,12 @@ All notable changes to this project are documented in this file.
   written after `theme.css`, other SVG logos for a theme with `logo_inline`).
 - Helper class `app-filter` (with `app-filter-actions`): a filter bar above a list whose fields wrap onto new rows
   in equal columns (`--app-filter-field`, default `14rem`) and whose buttons end the last row.
+- `ui-combobox`: `clear-label` (multiple) adds a last menu item that clears the choice (e.g. «show all» in a
+  filter); with several values chosen the field's tooltip lists their labels.
+- Layout: `ui-combobox` fields look like `ui-input` / `ui-select` (border, radius, background, prefix and suffix),
+  so they fit into a filter bar next to them.
+- Event log: `query(kinds=[(source, type), …])` filters by several kinds at once; type `None` stands for every type
+  of the source.
 
 ## [1.6.2] - 2026-12-18
 

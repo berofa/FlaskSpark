@@ -119,6 +119,28 @@ def test_query_filters(log):
     assert [e.title for e in eventlog.query(severities=(eventlog.WARNING,))] == ["Host not reachable"]
 
 
+
+def test_query_by_several_kinds(log):
+    eventlog.report(problem(ts=100.0))
+    eventlog.report(problem(type="disk.full", key="disk.full:web", title="Disk full", ts=110.0))
+    eventlog.report(Event(source="trading", type="price", title="BTC", ts=200.0))
+    eventlog.report(Event(source="backup", type="failed", title="Backup failed", ts=300.0))
+
+    def titles(**kw):
+        return {e.title for e in eventlog.query(**kw)}
+
+    # a pair, a whole source (type None) and a pair of another source together
+    assert titles(kinds=[("monitor", "host.down"), ("trading", "price")]) == {"Host not reachable", "BTC"}
+    assert titles(kinds=[("monitor", None), ("backup", "failed")]) == {"Host not reachable", "Disk full", "Backup failed"}
+    assert titles(kinds=[("monitor", None), ("monitor", "disk.full")]) == {"Host not reachable", "Disk full"}
+    assert titles(kinds=iter([("trading", "price"), ("trading", "price")])) == {"BTC"}  # any iterable, repeats once
+    assert titles(kinds=[("monitor", "missing")]) == set()
+    assert eventlog.query(kinds=[]) == []  # nothing chosen: nothing (None: no filter)
+    assert len(eventlog.query(kinds=None)) == 4
+    # with the other filters: all must match
+    assert titles(kinds=[("monitor", None), ("trading", None)], source="monitor") == {"Host not reachable", "Disk full"}
+    assert titles(kinds=[("monitor", None)], since=105.0) == {"Disk full"}
+
 def test_incidents_hold_their_events(log):
     node = eventlog.report(problem(subject="node-1", key="host.down:node-1", severity=eventlog.CRITICAL)).event
     guests = [eventlog.report(problem(subject=g, key=f"host.down:{g}", ts=time.time() + i)).event

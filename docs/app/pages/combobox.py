@@ -85,6 +85,20 @@ PAGE = {
             ),
         },
         {
+            "id": "filter",
+            "title": "Filter with several values",
+            "intro": "A filter above a list: <code>prefix</code> names the field, the placeholder stands for "
+            "«all», <code>clear-label</code> adds a last menu item that clears the choice. With several values the "
+            "field shows the count and its tooltip the chosen labels; the form gets each value (a GET form: "
+            "<code>?severity=warning&amp;severity=critical</code>).",
+            "html": lines(
+                '<ui-combobox name="severity" prefix="Severity" placeholder="All" multiple check search clear-label="Show all"',
+                '             count-label="{n} chosen" value="warning,critical">',
+                *options([("critical", "Critical"), ("warning", "Warning"), ("info", "Information"), ("log", "Log entry")], "  "),
+                "</ui-combobox>",
+            ),
+        },
+        {
             "id": "sizes",
             "title": "Sizes and disabled",
             "intro": "<code>size</code> <code>sm</code> or <code>lg</code>; <code>disabled</code> on the field or an option.",
@@ -128,12 +142,13 @@ PAGE = {
                 ("search / search-placeholder / no-results-label / normalize", "", "Search field, its texts, accent-insensitive."),
                 ("check", "boolean", "Check marks on selected options."),
                 ("placement", "string", "Menu placement (<code>bottom-start</code>)."),
-                ("count-label", "string", "Field text for several (<code>{n} selected</code>)."),
+                ("count-label", "string", "Field text for several (<code>{n} selected</code>); the tooltip lists the labels."),
+                ("clear-label", "string", "Multiple: a last menu item with this text clears the choice."),
                 ("name / label / help / size / required / disabled / error", "", "Like the other form fields."),
             ],
             "slots": [("(options)", "<code>&lt;ui-option&gt;</code> children.")],
             "parts": [("field / label / help / feedback", "The form field."), ("control / value / caret", "The toggle."),
-                      ("menu / item / check / search / no-results", "The menu.")],
+                      ("menu / item / check / search / no-results / clear", "The menu.")],
             "events": [("ui-combobox:show / ui-combobox:hide", "Before; cancelable."), ("ui-combobox:shown / ui-combobox:hidden", "After."),
                        ("ui-combobox:change", "<code>detail.value</code>, <code>detail.item</code>."), ("input / change", "As usual.")],
             "methods": [("value / values", "Get / set (values: array)."), ("show() / hide() / toggle()", "The menu.")],

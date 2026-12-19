@@ -31,7 +31,7 @@
  *   --app-btn-radius, --app-btn-font-weight                  buttons (and menus)
  *   --app-brand-max-height, --app-brand-compact-height       the logo in the sidebar; in the top bar and the drawer
  *   --app-card-icon-color                                    the icon in a card's heading (ui-card icon)
- *   --app-field-bg                                           the background of fields (ui-input, ui-select, …)
+ *   --app-field-bg                                           the background of fields (ui-input, ui-select, ui-combobox, …)
  *   --app-tooltip-max-width, --app-tooltip-text-align        tooltips (long hints: wider, start-aligned)
  *   --app-table-cell-padding-y                               rows of .app-table (unset: Bootstrap's)
  *   --app-table-last-row-border-width                        the last row of .app-table and ui-table (0: no line)
@@ -1195,7 +1195,7 @@ ui-table { --ui-table-last-row-border-width: var(--app-table-last-row-border-wid
   --ui-focus-box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--app-accent) 22%, transparent);
 }
 
-:is(ui-input, ui-select, ui-textarea) {
+:is(ui-input, ui-select, ui-textarea, ui-combobox) {
   &::part(control) {
     --bs-control-bg: var(--app-field-bg);
     border-color: var(--app-border);
@@ -1221,7 +1221,7 @@ ui-textarea {
 
 /* Input groups: the attached texts (prefix, suffix) in the surface's colour; the corners on the attached side are
    square, the outer ones take the fields' radius. A multi-line field keeps its prefix at the top. */
-:is(ui-input, ui-select, ui-textarea, ui-richtext) {
+:is(ui-input, ui-select, ui-textarea, ui-richtext, ui-combobox) {
   &::part(prefix),
   &::part(suffix) {
     border-color: var(--app-border);
