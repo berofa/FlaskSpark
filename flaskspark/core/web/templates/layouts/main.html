@@ -9,6 +9,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='flaskspark/vendor/bootstrap-icons/bootstrap-icons.min.css') }}" type="text/css">
   <link rel="stylesheet" href="{{ url_for('static', filename='flaskspark/css/frame.css') }}" type="text/css">
   <link rel="stylesheet" href="{{ url_for('theme.static', filename='theme.css') }}" type="text/css">
+  {#- Custom properties the modules set at run time (Module.branding()), over theme.css. #}
+  {% set run_time_tokens = theme_tokens() if theme_tokens is defined else "" %}
+  {% if run_time_tokens %}<style id="app-theme-tokens">:root { {{ run_time_tokens }} }</style>{% endif %}
   {% block page_styles %}{% endblock %}
   {#- Modules import shared code as "webcomponents/…" (the installed package), the core's JS as "flaskspark/…", the
       public JS of a module as "modules/<name>/…" (its web/static/public/<name>/) and the app's own JS as "app/…" (the
@@ -49,11 +52,10 @@
 {% block body_attrs %}class="app-body" data-theme="{{ theme.name }}" data-i18n-endpoint="{{ url_for('flaskspark_i18n') }}"{% endblock %}
 
 {% block app_body %}
-  {% set logo = url_for('theme.static', filename='images/' ~ theme.logo) %}
-  {% set logo_dark = url_for('theme.static', filename='images/' ~ theme.logo_dark) %}
+  {#- theme_logo(): an <img>, or with theme.yaml logo_inline the SVG in the page (it may use the theme's tokens). #}
   {% macro brand(cls="") %}
-    <img src="{{ logo }}" alt="{{ app_title }}" class="brand-logo brand-logo--light {{ cls }}">
-    <img src="{{ logo_dark }}" alt="{{ app_title }}" class="brand-logo brand-logo--dark {{ cls }}">
+    {{ theme_logo(False, cls) }}
+    {{ theme_logo(True, cls) }}
   {% endmacro %}
   <div class="app-frame">
     <aside class="app-sidebar-wrap" aria-label="{{ _('Navigation') }}">

@@ -26,8 +26,8 @@
     {% block screen_head %}
       <header class="app-screen-head">
         <span class="app-screen-brand">
-          <img src="{{ url_for('theme.static', filename='images/' ~ theme.logo) }}" alt="{{ app_title }}" class="brand-logo brand-logo--light">
-          <img src="{{ url_for('theme.static', filename='images/' ~ theme.logo_dark) }}" alt="{{ app_title }}" class="brand-logo brand-logo--dark">
+          {{ theme_logo(False) }}
+          {{ theme_logo(True) }}
         </span>
         <h1 class="app-screen-title{% if not screen.show_title %} visually-hidden{% endif %}">{{ screen_title }}</h1>
         {#- The live state (screen.js: the push channel) and the clock (date and time in the page's language). #}

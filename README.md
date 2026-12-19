@@ -1643,6 +1643,7 @@ title: My Brand
 short_name: Brand
 logo: logo.svg            # inside images/
 logo_dark: logo-dark.svg
+logo_inline: false        # true: SVG logos into the page (they may use the theme's custom properties)
 favicon: favicon.svg
 theme_color: "#ffffff"
 theme_color_dark: "#000000"
@@ -1653,6 +1654,26 @@ manifest:                 # optional: the web app manifest's fields (or a file i
   icons:
     - {src: icon-192.png, sizes: 192x192, type: image/png}
     - {src: icon-512.png, sizes: 512x512, type: image/png}
+```
+
+`logo_inline: true` puts SVG logos into the page itself instead of an `<img>` (the root's `width`/`height` are dropped,
+the CSS sizes it; ids and their references get a prefix per copy; scripts, event handlers and foreign content are
+refused). Such a logo may use the theme's custom properties, e.g. `fill="var(--logo-accent)"` or
+`stop-color="oklch(from var(--logo-accent) calc(l + 0.2) c h)"`, and so follows the colour mode and the tokens below.
+A logo that is no SVG stays an `<img>`.
+
+A module may change the brand at run time (e.g. colours the admins choose in its settings): `Module.branding()` returns
+a `flaskspark.core.theme.Branding` with `tokens` (custom properties the layout writes in a `<style id="app-theme-tokens">`
+after `theme.css`; names `--lower-case`, values without `; { } < > \`) and, for a theme with `logo_inline`, other SVG
+logos (`logo_svg`, `logo_svg_dark`; markup). It is asked for every page; later modules win, a module that fails is
+left out (logged).
+
+```python
+from flaskspark.core.theme import Branding
+
+class Brand(Module):
+    def branding(self):
+        return Branding(tokens={"--logo-accent": stored_colour()}, logo_svg=generated_logo())
 ```
 
 The layout links the touch icon and the manifest. With the manifest's fields it is served as
