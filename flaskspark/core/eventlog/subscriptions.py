@@ -523,16 +523,24 @@ def delete_rule(user_id: int, rule_id: int, url: str | None = None) -> None:
 
 
 # --- matching ---------------------------------------------------------------------------------------------------------
-def match(event: Event, rules) -> Rule | None:
+def match(event: Event, rules, fallback: bool = False) -> Rule | None:
     """The rule that decides for an event: the most specific enabled exception that matches it (most conditions,
-    then the lowest id), else the enabled base rule of its severity, else None. LOG events: None."""
+    then the lowest id), else the enabled base rule of its severity, else None. LOG events: None. fallback (an event
+    the user asked for, e.g. the result of a job they started by hand): without a base rule of its severity, the base
+    rule of the next more severe one that has one."""
     if event.severity == LOG:
         return None
     exceptions = [r for r in rules if r.enabled and not r.is_base and r.matches(event)]
     if exceptions:
         return sorted(exceptions, key=lambda r: (-r.specificity, r.id))[0]
-    base = [r for r in rules if r.enabled and r.is_base and r.severity == event.severity]
-    return min(base, key=lambda r: r.id) if base else None
+    severities = [event.severity]
+    if fallback:
+        severities += sorted((s for s in BASE_SEVERITIES if RANK[s] > RANK[event.severity]), key=RANK.get)
+    for severity in severities:
+        base = [r for r in rules if r.enabled and r.is_base and r.severity == severity]
+        if base:
+            return min(base, key=lambda r: r.id)
+    return None
 
 
 def _minutes(text: str) -> int:
@@ -683,11 +691,12 @@ class Plan:
     collect: list = field(default_factory=list)
 
 
-def plan(event: Event, resolved: bool = False, now: float | None = None, cfg=None, url: str | None = None) -> Plan:
+def plan(event: Event, resolved: bool = False, now: float | None = None, cfg=None, url: str | None = None,
+         fallback: bool = False) -> Plan:
     """Where an event goes now: for users whose rule matches it (match()) and who may see it (its area; an event with
     a user_id: that user only), not throttled; resolved: only with the rule's «resolved» and when the user got the
     problem (or it was collected). Within the rule's window and with its conditions holding: send; else, with
-    `outside: collect`, collect; else nothing. Only enabled channels of a kind available now."""
+    `outside: collect`, collect; else nothing. Only enabled channels of a kind available now. fallback: see match()."""
     from ..models import NotifyChannel, NotifyRule
 
     out = Plan()
@@ -708,7 +717,7 @@ def plan(event: Event, resolved: bool = False, now: float | None = None, cfg=Non
         for row in s.scalars(rules_q):
             by_user[row.user_id].append(_rule(row))
         for user_id, rules in sorted(by_user.items()):
-            rule = match(event, rules)
+            rule = match(event, rules, fallback)
             if rule is None or not rule.channels:
                 continue
             allowed = user_areas(user_id, cfg, url)

@@ -30,7 +30,8 @@
   goes through the queue like the others (job channel "user:<id>"), a toast (immediate kind) at once. What a rule
   collects outside its window goes into the summary (eventlog.digest, sent by the notifications service); actions a
   rule runs automatically run once per event before the messages are rendered (eventlog.actions.run_auto), the others
-  are buttons as the rule says.
+  are buttons as the rule says. The run of a job started by hand (eventlog.jobs.claim_start) goes to the user who
+  started it, an ok run as an info (by their rules; without one for its severity, their next more severe base rule).
 
 A message: {ts, title, message, priority (1 min ... 5 urgent, ntfy's scale), tags, click, category, buttons
 [{label, url}] (optional)}.
@@ -336,7 +337,37 @@ class Notifier:
         done = eventlog.report(event, resolved=resolved, cfg=self.cfg, url=url)
         if incidents.on_report(done, cfg=self.cfg, url=url):
             self.send_event(incidents.message(done.event, url=url), url=url)
+        self._tell_starter(done, url)
         return done
+
+    def _tell_starter(self, done, url: str | None = None) -> None:
+        """A job's run that answers a start by hand (eventlog.jobs.claim_start): the user who started it gets it, an
+        ok run (log) as an info, by their own rules (without a rule for its severity: their base rule of the next more
+        severe one). Not again when their rules deliver it anyway (a new or more severe problem); never someone else's
+        event."""
+        from . import eventlog
+        from .eventlog import jobs, subscriptions
+
+        event = done.event
+        if event.type != jobs.RUN_TYPE:
+            return
+        try:
+            user_id = jobs.claim_start(event, url=url)
+        except Exception as exc:  # noqa: BLE001 - e.g. the database is busy: the run stays in the log
+            log.warning("job %s: the start by hand not checked: %s", event.subject, exc)
+            return
+        if user_id is None or event.user_id not in (None, user_id):
+            return
+        own = replace(event, user_id=user_id, severity=eventlog.more_severe(event.severity, eventlog.INFO))
+        if event.severity != eventlog.LOG and (done.created or done.escalated):
+            try:
+                found = subscriptions.plan(replace(event, user_id=user_id), cfg=self.cfg, url=url)
+            except Exception as exc:  # noqa: BLE001 - send_event says so too
+                log.warning("job %s: subscriptions not readable: %s", event.subject, exc)
+                return
+            if found.send or found.collect:
+                return  # their rules deliver it as it is
+        self.send_event(own, url=url, fallback=True)
 
     def resolve(self, source: str, key: str, summary: str | None = None, params: dict | None = None,
                 user_id: int | None = None, url: str | None = None):
@@ -352,11 +383,11 @@ class Notifier:
             self.send_event(event, url=url)
         return event
 
-    def send_event(self, event, url: str | None = None, now: float | None = None) -> bool:
+    def send_event(self, event, url: str | None = None, now: float | None = None, fallback: bool = False) -> bool:
         """Send an event (as it is, not stored again) to its subscribers (eventlog.subscriptions.plan), rendered for
         each channel in its user's language, with the actions as each rule says (a button, run automatically once, or
         neither); keep it for the summary where a rule collects it. True when every channel has it (sent, queued, in
-        the outbox or collected)."""
+        the outbox or collected). fallback: an event the user asked for (subscriptions.match())."""
         from .eventlog import RESOLVED, digest, render, subscriptions
 
         if self.enabled is not None and not self.enabled(event.type):
@@ -365,7 +396,7 @@ class Notifier:
         resolved = event.status == RESOLVED
         now = now or time.time()
         try:
-            found = subscriptions.plan(event, resolved=resolved, now=now, cfg=self.cfg, url=url)
+            found = subscriptions.plan(event, resolved=resolved, now=now, cfg=self.cfg, url=url, fallback=fallback)
         except Exception as exc:  # noqa: BLE001 - e.g. the tables before the migration: the event stays in the log
             log.warning("event not sent (subscriptions not readable): %s", exc)
             return False

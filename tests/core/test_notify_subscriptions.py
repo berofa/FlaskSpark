@@ -488,6 +488,78 @@ def test_the_service_delivers_to_a_users_channel(fake):
     assert service.details()["ok"] and service.details()["channels"] == []
 
 
+# --- the result of a job started by hand (jobs.START_TYPE) ---------------------------------------------------------
+def job_event(type_, severity=eventlog.LOG, subject="update", source="ops", **kw) -> Event:
+    return Event(source=source, type=type_, subject=subject, severity=severity, title=f"{type_} {subject}", **kw)
+
+
+def started(user_id=1, **kw) -> Event:
+    return job_event("job.start", data={"user_id": user_id}, **kw)
+
+
+def ran(severity=eventlog.LOG, **kw) -> Event:
+    return job_event("job.run", severity=severity, **kw)
+
+
+def test_the_result_of_a_job_started_by_hand_goes_to_the_starter(fake, tmp_path):
+    subscribe(1)  # warnings only: an ok run (log) would reach nobody
+    subscribe(2, severity=eventlog.INFO)
+    notifier = notify.Notifier(Config({}), channels_=[], outbox_dir=tmp_path)
+    notifier.report(ran())  # a scheduled run: silent
+    notifier.report(started(user_id=1))
+    assert fake.entries == []
+    notifier.report(ran())
+    assert [(e["title"], e["user_id"], e["severity"]) for e in fake.entries] == [("job.run update", 1, eventlog.INFO)]
+    notifier.report(ran())  # only the first run after the start
+    assert len(fake.entries) == 1
+
+
+def test_only_the_same_job_and_a_recent_start_count(fake, tmp_path):
+    from flaskspark.core.eventlog import jobs
+
+    subscribe(1)
+    notifier = notify.Notifier(Config({}), channels_=[], outbox_dir=tmp_path)
+    notifier.report(started(user_id=1))
+    notifier.report(ran(subject="other"))
+    notifier.report(ran(source="elsewhere"))
+    assert fake.entries == []
+    notifier.report(started(user_id=None, subject="nobody"))  # a start without a user
+    notifier.report(ran(subject="nobody"))
+    assert fake.entries == []
+    old = started(user_id=1, subject="old")
+    eventlog.report(old)
+    from flaskspark.core import db
+    from flaskspark.core.models import EventRow
+
+    with db.for_module(db.CORE).session() as s:
+        row = s.get(EventRow, old.id)
+        row.ts = row.last_ts = time.time() - jobs.MANUAL_RESULT_HOURS * 3600 - 60
+    notifier.report(ran(subject="old"))
+    assert fake.entries == []
+
+
+def test_a_failed_run_reaches_the_starter_once(fake, tmp_path):
+    subscribe(1)  # their rule delivers warnings anyway
+    notifier = notify.Notifier(Config({}), channels_=[], outbox_dir=tmp_path)
+    notifier.report(started(user_id=1))
+    notifier.report(ran(severity=eventlog.WARNING))
+    assert [(e["user_id"], e["severity"]) for e in fake.entries] == [(1, eventlog.WARNING)]
+
+
+def test_the_starters_own_rules_still_decide(fake, tmp_path):
+    subscribe(1)
+    subscriptions.save_rule(1, {"source": "ops", "subject": "update", "channels": []})  # explicitly silent
+    notifier = notify.Notifier(Config({}), channels_=[], outbox_dir=tmp_path)
+    notifier.report(started(user_id=1))
+    notifier.report(ran())
+    assert fake.entries == []
+    other = subscriptions.add_channel(1, "fake", "Desk")
+    subscriptions.save_rule(1, {"severity": eventlog.INFO, "channels": [other.id]})
+    notifier.report(started(user_id=1, subject="backup"))
+    notifier.report(ran(subject="backup"))
+    assert [(e["title"], e["severity"]) for e in fake.entries] == [("job.run backup", eventlog.INFO)]
+
+
 # --- the page -----------------------------------------------------------------------------------------------------
 def test_no_page_without_sign_in(client):
     assert client.get("/profile/notifications").status_code == 404

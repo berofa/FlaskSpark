@@ -9,6 +9,11 @@ All notable changes to this project are documented in this file.
   use the theme's custom properties and follow the colour mode (ids prefixed per copy, unsafe content refused).
 - `Module.branding()`: a module changes the brand at run time (`flaskspark.core.theme.Branding`: custom properties
   written after `theme.css`, other SVG logos for a theme with `logo_inline`).
+- The result of a job started by hand: an event `job.start` (same source and subject as the job's `job.run`, data
+  `{"user_id": <id>}`) makes the first run after it (within `jobs.MANUAL_RESULT_HOURS`, 6 h) go to that user, an ok
+  run (log) as an info, by their own rules; without a rule for its severity their base rule of the next more severe
+  one decides (`subscriptions.match(..., fallback=True)`). Everyone else's rules are unchanged; a failed run their
+  rules deliver anyway is not sent twice (`jobs.claim_start()`, `Notifier.send_event(..., fallback=True)`).
 - Helper class `app-filter` (with `app-filter-actions`): a filter bar above a list whose fields wrap onto new rows
   in equal columns (`--app-filter-field`, default `14rem`) and whose buttons end the last row.
 - `ui-combobox`: `clear-label` (multiple) adds a last menu item that clears the choice (e.g. «show all» in a
