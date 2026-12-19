@@ -33,7 +33,8 @@ form, stored with severity and status, shown and sent the same way everywhere.
 - **Maintenance** (maintenance.py): a subject (and what depends on it) under maintenance: its events are only kept;
   what is still open at the end is notified then. Command line `maintenance`, NATS requests on eventlog.maintenance.
 - **Jobs** (jobs.py): scripts and timers report every run (job.run); an admin sets a job's schedule (a check of its object), a missing run
-  is reported (job.missed) and resolved by the next one. Command line `jobs list|set`.
+  is reported (job.missed) and resolved by the next one. A start by hand (job.start with data.user_id): the first run
+  after it goes to that user, an ok one too (jobs.claim_start, notify.Notifier). Command line `jobs list|set`.
 - **Rules for the sources** (actionrules.py): the rules' action settings in the NATS bucket event_actions, for sources
   that act on their own (e.g. shut a host down at night).
 - **Retention**: resolved events and those without a key are removed after `eventlog.retention_days` (per severity,

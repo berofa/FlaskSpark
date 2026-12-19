@@ -1,6 +1,9 @@
 """Jobs (flaskspark.core.eventlog): scripts and timers that report every run as an event of type RUN_TYPE ("job.run",
 subject = the job's name, data {"started": <epoch>, "duration": <seconds>}; a failed run as a warning or critical).
-A job is a source and a subject; it is known as soon as it reported a run. Its schedule (set by an admin: the check
+A job is a source and a subject; it is known as soon as it reported a run. A start by hand is an event of type
+START_TYPE ("job.start", same source and subject, data {"user_id": <the user who started it>}): the first run that
+follows it within MANUAL_RESULT_HOURS is the result that user asked for (claim_start(); the Notifier tells them, even
+an ok run, which is only a log event otherwise). Its schedule (set by an admin: the check
 "schedule" of its monitored object, objects.py, an object of the kind "job" unless its subject is another object)
 tells when a run is due: a run that does not come within the grace time is reported as an event
 MISSED_TYPE ("job.missed", warning, a problem with a key) and resolved by the next run.
@@ -11,6 +14,7 @@ MISSED_TYPE ("job.missed", warning, a problem with a key) and resolved by the ne
     jobs.overview()                          # every job with its last run, failures and averages (Job)
     jobs.runs("homelab", "homelab-update")   # its runs, newest first (Run)
     jobs.tick(notifier)                      # report missing runs, resolve them (the notifications service, a minute)
+    jobs.claim_start(run_event)              # the user who started this run by hand (once), or None
 
 Schedules (parse()): "every 5m", "every 2h" (a run at least that often), "03:20" or "03:20, 15:20" (daily at these
 times), with weekdays in front: "mon-fri 08:00", "sat,sun 10:00". Empty: no schedule (no check). Grace: minutes a run
@@ -32,6 +36,8 @@ from .model import CRITICAL, INFO, LOG, WARNING, Event
 log = logging.getLogger(__name__)
 
 RUN_TYPE = "job.run"
+START_TYPE = "job.start"
+MANUAL_RESULT_HOURS = 6  # a run this long after a start by hand is no longer its result
 MISSED_TYPE = "job.missed"
 SOURCE = "jobs"  # the source of the missed-run events
 TICK_EVERY = 60.0
@@ -345,6 +351,46 @@ def set_schedule(source: str, subject: str, schedule: str = "", grace_minutes: i
                  object_id=obj.id, by=by, url=url)
 
 
+def _user_id(value) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value)
+    return None
+
+
+def claim_start(event: Event, url: str | None = None) -> int | None:
+    """The user who started this run (a job.run event as stored) by hand: the latest start (START_TYPE, same source
+    and subject, with data.user_id) at most MANUAL_RESULT_HOURS before the run, not yet answered and with no other run
+    in between. The start is marked as answered by this run (data.result), so only the first run after it counts.
+    None: no such start."""
+    from ..models import EventRow
+
+    if event.type != RUN_TYPE or not event.subject:
+        return None
+    end = event.last_ts or event.ts
+    with _session(url) as s:
+        start = s.scalars(db.select(EventRow).where(
+            EventRow.type == START_TYPE, EventRow.source == event.source, EventRow.subject == event.subject,
+            EventRow.ts >= end - MANUAL_RESULT_HOURS * 3600, EventRow.ts <= end)
+            .order_by(db.desc(EventRow.ts)).limit(1)).first()
+        if start is None:
+            return None
+        data = dict(start.data or {})
+        user_id = _user_id(data.get("user_id"))
+        if user_id is None or data.get("result"):
+            return None
+        between = s.scalars(db.select(EventRow.id).where(
+            EventRow.type == RUN_TYPE, EventRow.source == event.source, EventRow.subject == event.subject,
+            EventRow.id != event.id, EventRow.last_ts >= start.ts, EventRow.last_ts <= end).limit(1)).first()
+        if between is not None:
+            return None
+        start.data = {**data, "result": event.id}
+    return user_id
+
+
 def missed_key(source: str, subject: str) -> str:
     return f"{MISSED_TYPE}:{source}:{subject}"
 
@@ -389,5 +435,5 @@ def tick(notifier, now: float | None = None, url: str | None = None) -> dict:
     return out
 
 
-__all__ = ["CRITICAL", "Job", "Run", "Schedule", "ScheduleError", "is_missing", "missed_key", "overview", "parse",
-           "runs", "set_schedule", "tick"]
+__all__ = ["CRITICAL", "MANUAL_RESULT_HOURS", "RUN_TYPE", "START_TYPE", "Job", "Run", "Schedule", "ScheduleError",
+           "claim_start", "is_missing", "missed_key", "overview", "parse", "runs", "set_schedule", "tick"]
