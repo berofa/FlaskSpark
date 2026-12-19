@@ -250,6 +250,38 @@ def test_settings_page_shows_a_colour_picker_with_the_colour_in_effect(client, c
     assert response.status_code == 400 and config.load().section("demo")["accent"] == "#2e8b57"
 
 
+
+class _Cfg:
+    def __init__(self, data):
+        self.data = data
+
+    def get(self, key, default=None):
+        return self.data.get(key, default)
+
+
+def test_a_default_from_the_configuration_counts_only_without_one_in_config_yaml():
+    by_theme = Setting("brand.mark", "Mark", "colour", default_from=lambda cfg: {"a": "#111111"}.get(cfg.get("theme")))
+    cfg = _Cfg({"theme": "a"})
+    assert settings.default_of(by_theme, {}, cfg) == "#111111"
+    assert settings.default_of(by_theme, {"brand": {"mark": "#222222"}}, cfg) == "#222222"  # config.yaml wins
+    assert settings.default_of(by_theme, {}, _Cfg({"theme": "b"})) is None
+    assert settings.default_of(by_theme, {}) is None  # no configuration: none
+    broken = Setting("brand.mark", "Mark", "colour", default_from=lambda cfg: 1 / 0)
+    assert settings.default_of(broken, {}, cfg) is None  # the form still shows the setting
+    assert "default_from" not in by_theme.as_dict()
+    assert by_theme == Setting("brand.mark", "Mark", "colour")  # not part of the comparison
+
+
+def test_settings_page_shows_the_default_from_the_configuration(client, clean_settings):
+    html = client.get("/settings").get_data(as_text=True)
+    box = re.search(r'<div[^>]*data-setting="demo.mark"[^>]*>.*?</ui-input>', html, re.S).group(0)
+    assert 'data-initial="#3366cc"' in box and 'value="#3366cc"' in box
+    assert client.post("/api/settings/config/demo", json={"values": {"demo.mark": "#2E8B57"}}).status_code == 200
+    assert 'value="#2e8b57"' in client.get("/settings").get_data(as_text=True)
+    assert client.post("/api/settings/config/demo", json={"values": {"demo.mark": ""}}).status_code == 200
+    assert 'value="#3366cc"' in client.get("/settings").get_data(as_text=True)  # empty: the default again
+
+
 # --- «Data»: what modules no longer delivered left behind (flaskspark.core.leftovers) ----------------------------
 def _stray(name: str, create: bool = True) -> None:
     import sqlite3

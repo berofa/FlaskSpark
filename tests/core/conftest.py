@@ -59,6 +59,9 @@ class Demo(Module):
         Setting("demo.sizes", N_("Page sizes"), "ints", group=N_("More"), min=1),
         Setting("demo.ratios", N_("Ratios"), "json", group=N_("More")),
         Setting("demo.accent", N_("Accent"), "colour", group=N_("More")),
+        # no default in config.yaml: from the configuration (e.g. the theme in use)
+        Setting("demo.mark", N_("Mark"), "colour", group=N_("More"),
+                default_from=lambda cfg: "#3366cc" if cfg.get("app") else None),
     )
     NAVIGATION = (NavItem(N_("Demo"), N_("Notes"), "/demo/notes", "demo", icon="journal", badge="demo-new"),)
     NAV_BADGES = (NavBadge("/demo/notes", "demo-open", "demo"), NavBadge("/demo/notes", "demo-admin", "admin"))
