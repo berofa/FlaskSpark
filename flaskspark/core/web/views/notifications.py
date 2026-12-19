@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from flask import abort, jsonify, redirect, request, send_file, url_for
+from flask import abort, jsonify, make_response, redirect, render_template, request, send_file, url_for
 from flask_babel import gettext
 from flaskspark.views.flaskspark_method_view import FlaskSparkMethodView
 
@@ -178,10 +178,36 @@ class NotificationsPageView(FlaskSparkMethodView):
     area = OPEN
 
     def get(self):
-        """The channels and rules are tabs of the profile now (#8): the old address leads there."""
+        """?form=<rule id>|base-<severity>: that rule's form as a fragment (a dialog of the tab «Rules» loads it when
+        it opens, #19). Otherwise the old address: the channels and rules are tabs of the profile now (#8)."""
         if not available():
             abort(404)
-        return redirect(url_for("core_profile") + "#channels")
+        key = request.args.get("form")
+        if key is None:
+            return redirect(url_for("core_profile") + "#channels")
+        return self._form(user_id(), key)
+
+    @staticmethod
+    def _form(uid, key: str):
+        rules = subscriptions.rules_of(uid)
+        severity = None
+        if key.startswith("base-"):
+            severity = key.removeprefix("base-")
+            if severity not in subscriptions.BASE_SEVERITIES:
+                abort(404)
+            rule = next((r for r in rules if r.is_base and r.severity == severity), None)
+            form_id = f"rule-dialog-base-{severity}-form"
+        else:
+            rule = next((r for r in rules if not r.is_base and str(r.id) == key), None)
+            if rule is None:
+                abort(404)
+            form_id = f"rule-dialog-{rule.id}-form"
+        html = render_template("flaskspark/profile-rule-fragment.html", form_id=form_id, rule=rule, severity=severity,
+                               notify_url=url_for("core_profile_notifications"), **page_context())
+        response = make_response(html)
+        response.mimetype = "text/html"
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     def post(self):
         if not available():

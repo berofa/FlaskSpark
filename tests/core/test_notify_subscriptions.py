@@ -675,3 +675,47 @@ def test_the_rules_as_a_matrix_per_source(sso, fake):
     assert "<fieldset" not in rules_tab and "<legend" not in rules_tab and "<details" not in rules_tab
     for r in subscriptions.rules_of(users["user"]):
         subscriptions.delete_rule(users["user"], r.id)
+
+
+def test_the_forms_of_existing_rules_load_when_their_dialog_opens(sso, fake):
+    """#19: the page carries a dialog per rule without its form (data-rule-form); the form comes as a fragment
+    (GET /profile/notifications?form=<id>|base-<severity>). «Add a rule» keeps its form in the page."""
+    import re
+
+    users = sso.test_users
+    user = client_for(sso, "user")
+    phone = subscriptions.add_channel(users["user"], "fake", "Phone")
+    assert user.post("/profile/notifications", json={"action": "save_base", "severity": "critical",
+                                                     "channels": [str(phone.id)]}).status_code == 200
+    assert user.post("/profile/notifications", json={"action": "save_rule", "kind": "monitor|host.down",
+                                                     "subject": "web", "channels": [str(phone.id)]}).status_code == 200
+    (rule,) = [r for r in subscriptions.rules_of(users["user"]) if not r.is_base]
+
+    html = user.get("/profile").get_data(as_text=True)
+    dialog = re.search(rf'<ui-dialog id="rule-dialog-{rule.id}".*?</ui-dialog>', html, re.S).group(0)
+    assert "<form" not in dialog and f'data-rule-form="/profile/notifications?form={rule.id}"' in dialog
+    assert f'form="rule-dialog-{rule.id}-form"' in dialog  # the footer's «Save» names the form that comes later
+    base = re.search(r'<ui-dialog id="rule-dialog-base-critical".*?</ui-dialog>', html, re.S).group(0)
+    assert "<form" not in base and 'data-rule-form="/profile/notifications?form=base-critical"' in base
+    new = re.search(r'<ui-dialog id="rule-dialog-new".*?</ui-dialog>', html, re.S).group(0)
+    assert 'id="rule-dialog-new-form"' in new and "data-kind-select" in new
+
+    fragment = user.get(f"/profile/notifications?form={rule.id}")
+    assert fragment.status_code == 200 and fragment.mimetype == "text/html"
+    text = fragment.get_data(as_text=True)
+    assert text.lstrip().startswith(f'<form action="/profile/notifications" data-fetch novalidate id="rule-dialog-{rule.id}-form"')
+    assert 'value="save_rule"' in text and f'name="id" value="{rule.id}"' in text and 'value="web"' in text
+    assert "<html" not in text and "Cache-Control" in fragment.headers and "no-store" in fragment.headers["Cache-Control"]
+    base_form = user.get("/profile/notifications?form=base-critical").get_data(as_text=True)
+    assert 'id="rule-dialog-base-critical-form"' in base_form and 'value="save_base"' in base_form
+    assert 'name="severity" value="critical"' in base_form
+    # a base rule not set yet: its (empty) form; unknown or someone else's: 404
+    assert user.get("/profile/notifications?form=base-info").status_code == 200
+    assert user.get("/profile/notifications?form=base-nope").status_code == 404
+    assert user.get("/profile/notifications?form=999999").status_code == 404
+    assert user.get("/profile/notifications?form=x").status_code == 404
+    assert client_for(sso, "other").get(f"/profile/notifications?form={rule.id}").status_code == 404
+    # without ?form the old address still leads to the profile
+    assert user.get("/profile/notifications").status_code == 302
+    for r in subscriptions.rules_of(users["user"]):
+        subscriptions.delete_rule(users["user"], r.id)
