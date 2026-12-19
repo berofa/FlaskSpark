@@ -19,7 +19,8 @@ import json
 import logging
 import re
 import time
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import Any
 
 from .module import N_
@@ -51,7 +52,8 @@ class Setting:
     separated in the form) | json (a list or an object, as JSON in the form) | colour ("#rrggbb", a colour picker in the
     form). min, max: bounds of a number (of every
     number of "ints"). services: the names of the services that read it only when they start (a change needs their
-    restart); () : it counts at once."""
+    restart); () : it counts at once. default_from: the default when config.yaml has none, from the configuration
+    (a function of the Config, e.g. a colour of the theme in use); None: config.yaml's alone."""
 
     path: str
     label: str
@@ -63,6 +65,7 @@ class Setting:
     unit: str = ""
     choices: tuple = ()
     services: tuple[str, ...] = ()
+    default_from: Callable[[Any], Any] | None = field(default=None, compare=False)
 
     def __post_init__(self):
         if self.kind not in KINDS:
@@ -303,10 +306,23 @@ def save(settings: tuple[Setting, ...], values: dict[str, Any], user_id: int | N
     return changed
 
 
-def view(settings: tuple[Setting, ...], defaults: dict, url: str | None = None) -> list[dict]:
-    """The settings for the form: each with its default (config.yaml) and its stored value (None: the default)."""
+def default_of(setting: Setting, defaults: dict, cfg=None) -> Any:
+    """The default of a setting: config.yaml's, else its default_from(cfg) (None when that fails)."""
+    value = get(defaults, setting.path)
+    if value is None and setting.default_from is not None and cfg is not None:
+        try:
+            value = setting.default_from(cfg)
+        except Exception as exc:  # noqa: BLE001 - the form still shows the setting
+            log.warning("setting %s: no default from the configuration: %s", setting.path, exc)
+            value = None
+    return value
+
+
+def view(settings: tuple[Setting, ...], defaults: dict, url: str | None = None, cfg=None) -> list[dict]:
+    """The settings for the form: each with its default (config.yaml, else default_from(cfg)) and its stored value
+    (None: the default)."""
     values = stored(url)
-    return [{**s.as_dict(), "default": get(defaults, s.path), "value": values.get(s.path)} for s in settings]
+    return [{**s.as_dict(), "default": default_of(s, defaults, cfg), "value": values.get(s.path)} for s in settings]
 
 
 def of(cfg) -> dict[str, tuple[Setting, ...]]:

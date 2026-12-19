@@ -87,7 +87,8 @@ def _module(name: str):
 def fields(module) -> list[dict]:
     """The settings of a module for the form and the API: translated, with their default and their stored value."""
     out = []
-    for item in settings.view(tuple(module.CONFIG), config.load().defaults):
+    cfg = config.load()
+    for item in settings.view(tuple(module.CONFIG), cfg.defaults, cfg=cfg):
         effective = item["default"] if item["value"] is None else item["value"]
         out.append({
             **item,
