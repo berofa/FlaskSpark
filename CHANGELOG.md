@@ -34,6 +34,9 @@ All notable changes to this project are documented in this file.
   of the source.
 
 ### Changed
+- Profile «Rules»: the dialogs of existing rules load their form when they open (or when the pointer or focus
+  reaches their button; `GET /profile/notifications?form=<id>|base-<severity>`, `flaskspark/rule-forms.js`) instead
+  of carrying every rule's options in the page; «Add a rule» keeps its form in the page (#19).
 - `Module.branding()` logos without `logo_inline` are an `<img>` of `/theme/branding/<digest>.svg` (cached for good,
   served while a module brands with it, sandboxed) instead of a data URI in every copy on every page (#18).
 - Discovery reads the installed entry points once per process, for all of FlaskSpark's groups in one pass (again

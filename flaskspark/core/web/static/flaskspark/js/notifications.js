@@ -6,7 +6,8 @@
  * The matrix of the rules (#9): a ticked or cleared cell ([data-matrix-cell] in a row [data-matrix-base], [data-matrix-row],
  * [data-matrix-more] or [data-matrix-other]) posts the row's channels at once (action set_channels with the row's rule
  * id, else its severity or kind) and refreshes the page; on an error the box goes back. «Details» of a row without a
- * rule ([data-preset-kind]) opens the dialog of a new rule with that type chosen.
+ * rule ([data-preset-kind]) opens the dialog of a new rule with that type chosen. The other dialogs load their form
+ * when they open (flaskspark/rule-forms.js, #19).
  *
  * Browser push ([data-webpush], flaskspark/notify-webpush.html): «Enable on this device» registers the service worker
  * (data-sw, default /sw.js), asks for the permission, subscribes with the application's key (data-key) and posts the
@@ -14,6 +15,7 @@
  * removes the device's channel (disable_webpush). The row of this device's channel gets its badge [data-this-device].
  */
 import { refreshPage, submitForm } from "flaskspark/forms.js";
+import "flaskspark/rule-forms.js";
 import { listenEverywhere } from "flaskspark/shadow-events.js";
 import { notice, request } from "flaskspark/ui.js";
 

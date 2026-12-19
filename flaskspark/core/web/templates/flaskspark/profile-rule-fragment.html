@@ -1,0 +1,4 @@
+{#- One rule's form as a fragment (GET /profile/notifications?form=…, #19): what a dialog of the tab «Rules» loads
+    when it opens. -#}
+{% from "flaskspark/profile-rule-form.html" import rule_form with context %}
+{{ rule_form(form_id, rule, severity) }}

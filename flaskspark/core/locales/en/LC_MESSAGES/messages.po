@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FlaskSpark \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 13:18+0100\n"
+"POT-Creation-Date: 2026-12-19 22:50+0100\n"
 "PO-Revision-Date: 2026-11-13 16:19+0100\n"
 "Last-Translator: FlaskSpark\n"
 "Language: en\n"
@@ -1701,6 +1701,9 @@ msgid "The file is too large."
 msgstr ""
 
 msgid "The file storage is not available. Please try again later."
+msgstr ""
+
+msgid "The form could not be loaded."
 msgstr ""
 
 msgid "The name is too long."
