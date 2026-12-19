@@ -120,6 +120,38 @@ def _server_sessions(app) -> None:
     app.config.setdefault("SESSION_COOKIE_SAMESITE", "Lax")
     app.config.setdefault("SESSION_COOKIE_HTTPONLY", True)
     Session(app)
+    app.session_interface = _without_static(app.session_interface)
+
+
+STATIC_PREFIXES = ("/webcomponents/", "/theme/")  # besides the app's static_url_path
+
+
+def _without_static(interface):
+    """The session interface, but static files (the app's, the web components', the theme's) get an empty session that
+    is never stored: a page loads a hundred and more of them, and each would read and write the session file again
+    and answer with Set-Cookie and Vary: Cookie (which would also make the browser cache them per cookie). They are
+    public (Access.PUBLIC), so nothing about them depends on the visitor."""
+    base = type(interface)
+
+    class StaticWithoutSession(base):
+        def _is_static(self, app, request) -> bool:
+            prefixes = (f"{app.static_url_path.rstrip('/')}/", *STATIC_PREFIXES)
+            return request.path.startswith(prefixes)
+
+        def open_session(self, app, request):
+            if self._is_static(app, request):
+                return self.session_class(sid="", permanent=False)
+            return super().open_session(app, request)
+
+        def save_session(self, app, session, response):
+            from flask import request
+
+            if self._is_static(app, request):
+                return None
+            return super().save_session(app, session, response)
+
+    interface.__class__ = StaticWithoutSession
+    return interface
 
 
 def _application(app_module: str | None) -> tuple[str, str | None, Path | None]:
@@ -207,12 +239,14 @@ def create(app_module: str | None = None, extra_config: dict | None = None, auth
     web.use(access)
 
     from webcomponents import PACKAGE_ROOT as WEBCOMPONENTS_ROOT  # its blueprint: FlaskSpark (VENDOR_INCLUDE_WEBCOMPONENTS)
-    from webcomponents.delivery import install_preload, version_static
+    from webcomponents.delivery import install_compression, install_preload, version_static
 
     app.register_blueprint(_theme_blueprint(theme))
     static_dirs = flask_spark.static_dirs[:-1]  # the app's and the modules' (FlaskSpark's own are no ES modules)
     version_static(app, "static", static_dirs)
     install_preload(app, {f"{app.static_url_path}/": static_dirs, "/webcomponents/": WEBCOMPONENTS_ROOT})
+    if cfg.section("app").get("compress", True):  # off where a proxy in front compresses already
+        install_compression(app)
 
     public = set(access.PUBLIC) | {e for m in manifests for e in m.PUBLIC_ENDPOINTS}
 

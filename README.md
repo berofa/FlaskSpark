@@ -1211,6 +1211,7 @@ Projects with `config.yaml`, `themes/<name>/` and `web/` (`web/app`, `web/wsgi.p
 | `flask` | – | Flask's and FlaskSpark's settings by their names, applied when the web app is created, e.g. `PERMANENT_SESSION_LIFETIME: 86400` (seconds) or `ROLE_DEFAULTS: ["Owners:90:admin", "Staff:10"]` (also as one comma separated text or `[name, admin, rank]` lists). They win over FlaskSpark's defaults from the environment; `create(extra_config=...)` wins over them. |
 | `theme` | `default` | The theme (an entry point in `flaskspark.themes`, `themes/<name>/` in the classic layout, else a built-in one). `APP_THEME` overrides. |
 | `auth` | `none` | The access: `none` (`OpenAccess`, no sign-in) or `oauth` / `sso` (`RoleAccess`, sign-in). See [Access](#access). |
+| `app.compress` | `true` | The web app sends HTML, JS, CSS, JSON and SVG gzipped to browsers that accept it (static files compressed once and kept in memory). `false` where a proxy in front compresses already. |
 | `app.sign_out` | `true` | `false` leaves «Sign out» out of the sidebar (a sign-in that is the company's own, e.g. GitLab). |
 | `status.everyone` | `false` | `true`: the services' status in the sidebar (and `/api/status/services`) for everyone who may use the app, not only the admins. |
 | `modules` | – (every installed module) | Optional: restricts the installed modules to these and orders them (the classic layout names its modules here). `APP_MODULES` overrides. |
@@ -2465,7 +2466,7 @@ Each service connects as its own NATS user (`NATS_<USER>_USER` / `_PASSWORD`; th
 `NATS_REPLICAS` sets the copies of the streams and buckets the core creates.
 
 ### Sessions
-Sessions are kept on the server (Flask-Session, files in `STATE_DIR/sessions`); the browser only holds the session id. So workflows may keep larger state in the session without the 4 KB limit and readability of a signed cookie.
+Sessions are kept on the server (Flask-Session, files in `STATE_DIR/sessions`); the browser only holds the session id. So workflows may keep larger state in the session without the 4 KB limit and readability of a signed cookie. Static files (`/static/…`, `/webcomponents/…`, `/theme/…`, all public) get an empty session that is never stored: no reading and writing of the session file, no `Set-Cookie` and no `Vary: Cookie` for the hundred and more files of a page.
 
 ### Deployment
 - **Production checklist:** `SECRET_KEY` set, and `APP_SECRET_KEY` as soon as modules store secrets or accounts (env files or the container's environment), `auth: oauth` unless the network is trusted, `APP_STATE_DIR` on a local disk with [backups](#backups), NATS with users per service, only the router's port published (see [Security notes](#security-notes)).
