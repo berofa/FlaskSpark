@@ -149,6 +149,7 @@ def context(cfg, theme, manifests, locales: list[str]) -> dict:
         # the catalogue of the page's module for flaskspark/i18n.js (a page may name others: {% set i18n_modules = [...] %})
         "i18n_page_parts": lambda: _i18n_page_parts(manifests),
         "i18n_catalogue": _i18n_catalogue,
+        "i18n_script": _i18n_script,
         "theme_logo": lambda dark=False, cls="": theme_logo(theme, manifests, dark, cls),
         "theme_tokens": lambda: theme_tokens(manifests),
     }
@@ -238,6 +239,18 @@ def _i18n_page_parts(manifests) -> list[str]:
     from .views.i18n import page_parts
 
     return page_parts(manifests)
+
+
+def _i18n_script(parts) -> str:
+    """The address of the page's catalogue as a cached script, "" when it can't be built (the layout then puts the
+    catalogue into the page)."""
+    from .views.i18n import script_url
+
+    try:
+        return script_url(parts)
+    except Exception as exc:  # noqa: BLE001 - the page must render
+        logging.getLogger(__name__).warning("catalogue script for the page: %s", exc)
+        return ""
 
 
 def _i18n_catalogue(parts) -> dict:

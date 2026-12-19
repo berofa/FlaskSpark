@@ -8,9 +8,10 @@
  *   await preloadCatalog("calendar");             // every text of another module ("core", "app" too)
  *   await preload(["Saved", ["{n} file", "{n} files"]]);   // single texts and plurals ([singular, plural])
  *
- * The layout puts the catalogue of the page's module into the page (<script type="application/json"
- * id="flaskspark-i18n">, a page names others with {% set i18n_modules = [...] %}); t() and nt() use it without asking
- * the server. Other texts come through POST /api/i18n (texts may contain commas) and /api/i18n/catalog, once each.
+ * The layout gives the page the catalogue of its module (a page names others with {% set i18n_modules = [...] %}):
+ * as a cached script that runs before the page's modules (it pushes the catalogue onto
+ * globalThis.flasksparkI18nCatalogues and calls globalThis.flasksparkI18nAbsorb, should this module run first), or in
+ * the page (<script type="application/json" id="flaskspark-i18n">); t() and nt() use it without asking the server. Other texts come through POST /api/i18n (texts may contain commas) and /api/i18n/catalog, once each.
  * A text without a translation stays the English source text.
  */
 const cache = new Map();          // source text -> translation
@@ -114,6 +115,10 @@ export function absorb(data) {
 }
 
 function fromPage() {
+  if (typeof globalThis !== "undefined") {
+    for (const data of globalThis.flasksparkI18nCatalogues || []) absorb(data);
+    globalThis.flasksparkI18nAbsorb = absorb;   // a catalogue script that runs after this module
+  }
   if (typeof document === "undefined") return;
   const element = document.getElementById("flaskspark-i18n");
   if (!element) return;

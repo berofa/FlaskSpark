@@ -30,6 +30,9 @@ All notable changes to this project are documented in this file.
   of the source.
 
 ### Changed
+- The page's translations for scripts as a script of its own (`/api/i18n/script/<language>/<parts>/<digest>.js`,
+  cached for a year, the address follows its content) instead of in every page: a page with many modules' texts
+  shrinks by their catalogue on every visit (#15).
 - Static files (`/static/…`, `/webcomponents/…`, `/theme/…`) no longer read and write the server-side session: no
   `Set-Cookie` and no `Vary: Cookie` on them (the browser cached them per cookie, and every file of a page rewrote the
   session file).
