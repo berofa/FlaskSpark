@@ -11,6 +11,8 @@ export { searchText };
  * Options: multiple, placeholder, search, searchNormalize, placement ("bottom-start"), offset ("0,2"),
  * name (plain markup: a hidden input of that name gets the value), labelOf(item) (text shown in the toggle),
  * countLabel(n) ("{n} selected"), emit(name, detail, cancelable) (default: ui-combobox:<name> on the toggle).
+ * A .combobox-clear item in the menu (no data-bs-value) clears the selection; it is disabled while nothing is chosen.
+ * With several values chosen the toggle's title lists their labels (the field shows only the count).
  */
 const ITEM = ".menu-item[data-bs-value]";
 const VISIBLE_ITEM = ".menu-item[data-bs-value]:not(.disabled):not(:disabled)";
@@ -23,6 +25,7 @@ export class ComboboxController {
     this.valueDisplay = toggle.querySelector(".combobox-value");
     this.searchInput = menu.querySelector(".combobox-search-input");
     this.noResults = menu.querySelector(".combobox-no-results");
+    this.clearItem = menu.querySelector(".combobox-clear");
     this.hiddenInput = null;
     this.toggle.setAttribute("aria-haspopup", "listbox");
     this.menu.setAttribute("role", "listbox");
@@ -93,6 +96,13 @@ export class ComboboxController {
     this.#emit("hidden");
   }
 
+  /** Clears the selection, with a change event (like a click on an option); keeps the menu open. */
+  clear() {
+    if (!this.selectedItems().length) return;
+    this.select([]);
+    this.#emit("change", { value: this.value, item: null });
+  }
+
   /** Selects the items with these values (and only those), without events. */
   select(values) {
     const wanted = new Set([values].flat().map(String));
@@ -106,6 +116,11 @@ export class ComboboxController {
 
   #listen() {
     this.menu.addEventListener("click", (event) => {
+      if (this.clearItem && event.target instanceof Element && event.target.closest(".combobox-clear") === this.clearItem) {
+        event.preventDefault();
+        this.clear();
+        return;
+      }
       const item = event.target instanceof Element ? event.target.closest(ITEM) : null;
       if (!item || !this.menu.contains(item) || item.matches(".disabled, :disabled")) return;
       event.preventDefault();
@@ -151,13 +166,17 @@ export class ComboboxController {
 
   #sync() {
     const selected = this.selectedItems();
+    this.clearItem?.toggleAttribute("disabled", !selected.length);
     if (this.valueDisplay) {
+      const several = this.options.multiple && selected.length > 1;
+      if (several) this.toggle.title = selected.map((item) => this.#labelOf(item)).join(", ");
+      else this.toggle.removeAttribute("title");
       if (!selected.length) {
         this.valueDisplay.textContent = this.options.placeholder || "";
         this.valueDisplay.classList.toggle("combobox-placeholder", Boolean(this.options.placeholder));
       } else {
         this.valueDisplay.classList.remove("combobox-placeholder");
-        this.valueDisplay.textContent = this.options.multiple && selected.length > 1
+        this.valueDisplay.textContent = several
           ? (this.options.countLabel ? this.options.countLabel(selected.length) : `${selected.length} selected`)
           : this.#labelOf(selected[0]);
       }

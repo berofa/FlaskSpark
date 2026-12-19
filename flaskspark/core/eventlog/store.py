@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from .. import db, events
@@ -230,13 +231,21 @@ def _in_areas(EventRow, areas: list[str | None]):
     return cond if cond is not None else db.literal(False)
 
 
+def _of_kinds(EventRow, kinds: Iterable[tuple[str, str | None]]):
+    """The condition for query(kinds=...): one of the (source, type) pairs, type None: every type of the source."""
+    conds = [EventRow.source == source if type_ is None else db.and_(EventRow.source == source, EventRow.type == type_)
+             for source, type_ in dict.fromkeys(kinds)]
+    return db.or_(*conds) if conds else EventRow.source.in_([])  # empty IN: no event
+
+
 def query(*, source: str | None = None, type_: str | None = None, subject: str | None = None,
           severities: tuple[str, ...] | None = None, status: tuple[str, ...] | None = None,
           areas: list[str | None] | None = None, since: float | None = None, until: float | None = None,
           parent_id: str | None = None, top_level: bool = False, user_id: int | None = None,
           for_user: int | None = None, objects: set[int] | None = None, limit: int = 100, offset: int = 0,
-          url: str | None = None) -> list[Event]:
-    """Events, newest first. subject: its subject contains this (any case); areas: only these (None in it: the events
+          url: str | None = None, kinds: Iterable[tuple[str, str | None]] | None = None) -> list[Event]:
+    """Events, newest first. kinds: only events of one of these (source, type) pairs, type None: every type of the
+    source (together with source/type_: both must match; empty: none); subject: its subject contains this (any case); areas: only these (None in it: the events
     without an area; objects: or of one of these monitored objects, objects.readable()); top_level: no events that belong to an incident; user_id: only the events of this one user;
     for_user: what this user may see as far as the user of an event goes (the events of no single user and their own,
     never another user's; together with areas for a page; admins on a page: leave it out); offset: skip that many
@@ -251,6 +260,8 @@ def query(*, source: str | None = None, type_: str | None = None, subject: str |
         q = q.where(EventRow.source == source)
     if type_:
         q = q.where(EventRow.type == type_)
+    if kinds is not None:
+        q = q.where(_of_kinds(EventRow, kinds))
     if subject:
         q = q.where(db.func.lower(EventRow.subject).contains(subject.lower(), autoescape=True))
     if severities:
