@@ -16,7 +16,7 @@ import os
 import sys
 from pathlib import Path
 
-from flask import abort, Blueprint, jsonify, redirect, render_template, request, send_from_directory, url_for
+from flask import abort, Blueprint, jsonify, redirect, render_template, request, Response, send_from_directory, url_for
 from flaskspark import FlaskSpark
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -39,10 +39,26 @@ def translation_directories(directories: str, modules: list | None = None) -> st
     return ";".join([str(CORE_LOCALES), *module_dirs, *own])
 
 
-def _theme_blueprint(theme) -> Blueprint:
-    """The theme's files under /theme/ (theme.css, images/) and, when theme.yaml has the manifest's fields, the web app
-    manifest at /theme/manifest.webmanifest."""
+BRANDING_LOGO_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox"
+
+
+def _theme_blueprint(theme, manifests=()) -> Blueprint:
+    """The theme's files under /theme/ (theme.css, images/), when theme.yaml has the manifest's fields the web app
+    manifest at /theme/manifest.webmanifest, and the modules' Branding logos at /theme/branding/<digest>.svg (while a
+    module brands with that logo; the digest is its content's, so it is cached for good)."""
     blueprint = Blueprint("theme", __name__, url_prefix="/theme")
+
+    def branding_logo(digest: str):
+        from .navigation import branding_logos
+
+        svg = branding_logos(manifests).get(digest)
+        if svg is None:
+            abort(404)
+        response = Response(svg, mimetype="image/svg+xml")
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        response.headers["Content-Security-Policy"] = BRANDING_LOGO_CSP
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
 
     def serve(filename: str):
         if filename.endswith((".yaml", ".py")):
@@ -58,6 +74,7 @@ def _theme_blueprint(theme) -> Blueprint:
         return response
 
     blueprint.add_url_rule("/manifest.webmanifest", endpoint="manifest", view_func=manifest)
+    blueprint.add_url_rule("/branding/<digest>.svg", endpoint="branding_logo", view_func=branding_logo)
     blueprint.add_url_rule("/<path:filename>", endpoint="static", view_func=serve)
     return blueprint
 
@@ -241,7 +258,7 @@ def create(app_module: str | None = None, extra_config: dict | None = None, auth
     from webcomponents import PACKAGE_ROOT as WEBCOMPONENTS_ROOT  # its blueprint: FlaskSpark (VENDOR_INCLUDE_WEBCOMPONENTS)
     from webcomponents.delivery import install_compression, install_preload, version_static
 
-    app.register_blueprint(_theme_blueprint(theme))
+    app.register_blueprint(_theme_blueprint(theme, manifests))
     static_dirs = flask_spark.static_dirs[:-1]  # the app's and the modules' (FlaskSpark's own are no ES modules)
     version_static(app, "static", static_dirs)
     install_preload(app, {f"{app.static_url_path}/": static_dirs, "/webcomponents/": WEBCOMPONENTS_ROOT})
