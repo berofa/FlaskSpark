@@ -15,12 +15,17 @@ Every installed module is loaded (flaskspark.core.modules); nothing is switched 
 exactly one application: with several distributions that declare one, APP_NAME picks it.
 
 Nothing here imports a package: only its location is looked up (importlib.util.find_spec), so this runs early (paths).
+
+The entry points are read once per process (importlib.metadata parses every installed distribution's metadata, tens of
+milliseconds, and pages ask often): again after importlib.invalidate_caches() (what installers and tests call after
+installing) or when sys.path changes. An installation that changed under a running process: restart it.
 """
 
 from __future__ import annotations
 
 import importlib.util
 import os
+import sys
 from dataclasses import dataclass
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -37,10 +42,41 @@ class Entry:
     distribution: str = ""
 
 
+_GROUPS = (APPS, MODULES, THEMES)
+_cache: dict[tuple, dict[str, list[Entry]]] = {}
+
+
+class _Invalidator:
+    """On sys.meta_path only to hear importlib.invalidate_caches(): finds nothing, empties the cache."""
+
+    @staticmethod
+    def find_spec(*_args, **_kwargs):
+        return None
+
+    @staticmethod
+    def invalidate_caches():
+        _cache.clear()
+
+
+if not any(isinstance(f, _Invalidator) for f in sys.meta_path):
+    sys.meta_path.append(_Invalidator())
+
+
 def entries(group: str) -> list[Entry]:
     """Every entry point of `group`, in the order of the installed distributions (a name declared twice: the first)."""
+    if group not in _GROUPS:
+        return _read(entry_points(group=group))
+    key = tuple(sys.path)
+    found = _cache.get(key)
+    if found is None:
+        every = entry_points()  # one pass over the metadata for all of FlaskSpark's groups
+        found = _cache[key] = {g: _read(every.select(group=g)) for g in _GROUPS}
+    return list(found[group])
+
+
+def _read(eps) -> list[Entry]:
     out: dict[str, Entry] = {}
-    for ep in entry_points(group=group):
+    for ep in eps:
         if ep.name not in out:
             dist = getattr(ep, "dist", None)
             out[ep.name] = Entry(ep.name, ep.value.split(":", 1)[0].strip(), getattr(dist, "name", "") or "")
