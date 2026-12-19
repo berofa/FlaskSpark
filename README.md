@@ -1666,9 +1666,10 @@ A logo that is no SVG stays an `<img>`.
 A module may change the brand at run time (e.g. colours the admins choose in its settings): `Module.branding()` returns
 a `flaskspark.core.theme.Branding` with `tokens` (custom properties the layout writes in a `<style id="app-theme-tokens">`
 after `theme.css`; names `--lower-case`, values without `; { } < > \`) and other SVG logos (`logo_svg`,
-`logo_svg_dark`; markup, checked like inline logos): inline with `logo_inline`, else an `<img>` with the SVG as a data
-URI (browsers render SVG filters, e.g. an outline, in an image sharper than inline). It is asked for every page; later modules win, a module that fails is
-left out (logged).
+`logo_svg_dark`; markup, checked like inline logos): inline with `logo_inline`, else an `<img>` of
+`/theme/branding/<digest>.svg` (browsers render SVG filters, e.g. an outline, in an image sharper than inline). The
+digest is the logo's content hash: the file is cached for good and served only while a module brands with it, as an
+image (sandboxed, `nosniff`). It is asked for every page; later modules win, a module that fails is left out (logged).
 
 ```python
 from flaskspark.core.theme import Branding

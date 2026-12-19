@@ -223,7 +223,7 @@ _TOKEN_VALUE = re.compile(r"^[^;{}<>\\]*$")
 @dataclass(frozen=True)
 class Branding:
     """What a module changes at run time (Module.branding()): custom properties over theme.css and other SVG logos
-    (markup; "" keeps the theme's): inline with logo_inline, else an <img> with a data URI."""
+    (markup; "" keeps the theme's): inline with logo_inline, else an <img> of /theme/branding/<digest>.svg."""
 
     tokens: dict = field(default_factory=dict)
     logo_svg: str = ""

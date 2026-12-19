@@ -32,6 +32,8 @@ All notable changes to this project are documented in this file.
   of the source.
 
 ### Changed
+- `Module.branding()` logos without `logo_inline` are an `<img>` of `/theme/branding/<digest>.svg` (cached for good,
+  served while a module brands with it, sandboxed) instead of a data URI in every copy on every page (#18).
 - Discovery reads the installed entry points once per process, for all of FlaskSpark's groups in one pass (again
   after `importlib.invalidate_caches()` or a changed `sys.path`): pages that ask for the modules often (settings,
   accounts) no longer parse every distribution's metadata each time (#17).
