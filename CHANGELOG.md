@@ -34,6 +34,10 @@ All notable changes to this project are documented in this file.
   `Set-Cookie` and no `Vary: Cookie` on them (the browser cached them per cookie, and every file of a page rewrote the
   session file).
 
+### Fixed
+- Router: `Accept-Encoding` goes to the service only as the browser sent it (its HTTP client added `gzip, deflate`
+  by itself, so a client without compression got a gzipped body).
+
 ## [1.6.2] - 2026-12-18
 
 ### Changed

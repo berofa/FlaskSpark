@@ -186,7 +186,9 @@ class Router:
         return client
 
     async def start(self, host: str = HOST, port: int = PORT) -> web.AppRunner:
-        self.http = aiohttp.ClientSession(auto_decompress=False, timeout=aiohttp.ClientTimeout(total=None, sock_connect=10))
+        # Accept-Encoding only as the browser sent it (aiohttp would add "gzip, deflate" by itself).
+        self.http = aiohttp.ClientSession(auto_decompress=False, skip_auto_headers=("Accept-Encoding",),
+                                          timeout=aiohttp.ClientTimeout(total=None, sock_connect=10))
         app = web.Application(client_max_size=256 * 1024 * 1024)
         app.router.add_route("*", "/{tail:.*}", self.handle)
         runner = web.AppRunner(app, access_log=None, handle_signals=True, handler_cancellation=True,

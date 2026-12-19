@@ -343,6 +343,46 @@ def test_the_router_passes_a_refused_websocket_on_and_counts_only_what_does_not_
     asyncio.run(main())
 
 
+def test_the_router_passes_accept_encoding_on_as_the_browser_sent_it():
+    """The router's HTTP client must not ask the service for gzip by itself: a client that accepts no compression
+    would get a compressed body it cannot read."""
+    import asyncio
+    import socket
+
+    import aiohttp
+    from aiohttp import web
+
+    def free_port() -> int:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            return s.getsockname()[1]
+
+    async def echo(request):
+        return web.Response(text=request.headers.get("Accept-Encoding", "(none)"))
+
+    async def main():
+        upstream = web.Application()
+        upstream.router.add_get("/", echo)
+        up = web.AppRunner(upstream)
+        await up.setup()
+        web_port, port = free_port(), free_port()
+        await web.TCPSite(up, "127.0.0.1", web_port).start()
+        router = Router([], web_port=web_port)
+        runner = await router.start("127.0.0.1", port)
+        try:
+            async with aiohttp.ClientSession(skip_auto_headers=["Accept-Encoding"]) as http:
+                async with http.get(f"http://127.0.0.1:{port}/") as r:
+                    assert await r.text() == "(none)"
+                async with http.get(f"http://127.0.0.1:{port}/", headers={"Accept-Encoding": "br"}) as r:
+                    assert await r.text() == "br"
+        finally:
+            await runner.cleanup()
+            await router.close()
+            await up.cleanup()
+
+    asyncio.run(main())
+
+
 def test_router_keeps_idle_browser_connections_longer_than_the_browsers():
     """A browser reuses an idle connection for up to 115 s (Firefox) or 300 s (Chrome); a router that closed it earlier
     made a POST fail in the browser ("NetworkError") without reaching the service."""
