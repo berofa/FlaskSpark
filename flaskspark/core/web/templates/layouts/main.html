@@ -1,6 +1,7 @@
 {% extends "layouts/framework.html" %}
 {#- The layout of flaskspark.core: sidebar navigation (docked from lg on, a drawer behind the hamburger below), the theme's
-    branding, colour mode (system/light/dark) and language in the sidebar's footer. Pages fill `content`, their scripts
+    branding, colour mode (system/light/dark) and language in the sidebar's footer; for admins a status column on the
+    right (the status tiles and the admins' pages; below lg a strip at the top of the content). Pages fill `content`, their scripts
     go into `page_scripts`. Everything about the brand comes from the theme (theme.yaml, theme.css). -#}
 
 {% block title %}{% block page_title %}{{ _("Home") }}{% endblock %} · {{ app_title }}{% endblock %}
@@ -85,7 +86,8 @@
             {% endfor %}
           </nav>
           <div class="app-sidebar-footer">
-            {% if status_for_me() %}{% include "flaskspark/service-status.html" %}{% endif %}
+            {#- The status tiles modules put into the navigation (StatusTile.PLACE = NAV), for everyone. #}
+            {% if status_in_nav() %}{% with status_place = "nav" %}{% include "flaskspark/service-status.html" %}{% endwith %}{% endif %}
             {% block sidebar_footer %}{% endblock %}
             {#- The signed-in user as a button to their profile (without a profile: just the name); without a sign-in the
                 profile of the workstation, when there is one. #}
@@ -114,17 +116,10 @@
                 {% endfor %}
               </ui-button-group>
             {% endif %}
-            {% if admin_links or (access.signed_in and sign_out()) %}
-              {#- The admins' pages (e.g. «Settings») and «Sign out» (unless config.yaml app.sign_out: false). #}
+            {% if access.signed_in and sign_out() %}
+              {#- «Sign out» (unless config.yaml app.sign_out: false); the admins' pages are in the status column. #}
               <div class="app-sidebar-account">
-                <ui-button-group size="sm" label="{{ _('Account') }}">
-                  {% for link in admin_links %}
-                    <ui-button class="nav-btn{% if request.path == link.href %} active{% endif %}" variant="secondary" outline href="{{ link.href }}" title="{{ link.label }}" label="{{ link.label }}"><i class="bi bi-{{ link.icon }}" aria-hidden="true"></i></ui-button>
-                  {% endfor %}
-                  {% if access.signed_in and sign_out() %}
-                    <ui-button class="nav-btn" variant="secondary" outline href="{{ access.logout_url }}" title="{{ _('Sign out') }} ({{ access.user_name() }})" label="{{ _('Sign out') }}" data-sign-out><i class="bi bi-box-arrow-right" aria-hidden="true"></i></ui-button>
-                  {% endif %}
-                </ui-button-group>
+                <ui-button class="nav-btn" variant="secondary" outline size="sm" href="{{ access.logout_url }}" title="{{ _('Sign out') }} ({{ access.user_name() }})" label="{{ _('Sign out') }}" data-sign-out><i class="bi bi-box-arrow-right" aria-hidden="true"></i></ui-button>
               </div>
             {% endif %}
           </div>
@@ -154,6 +149,24 @@
         {% block content %}{% endblock %}
       </main>
       {% if theme.footer %}<footer class="app-footer">{{ theme.footer }}</footer>{% endif %}
+
+      {#- The status column (admins, or everyone with status.everyone): the status tiles and the admins' pages (e.g.
+          «Settings»). From lg on a column on the right like the navigation, below a strip under the top bar. #}
+      {% set show_status = status_for_me() %}
+      {% if show_status or admin_links %}
+        <aside class="app-status-wrap" aria-label="{{ _('Status') }}">
+          {% if show_status %}{% with status_place = "panel" %}{% include "flaskspark/service-status.html" %}{% endwith %}{% endif %}
+          {% if admin_links %}
+            <div class="app-status-admin">
+              <ui-button-group size="sm" label="{{ _('Administration') }}">
+                {% for link in admin_links %}
+                  <ui-button class="nav-btn{% if request.path == link.href %} active{% endif %}" variant="secondary" outline href="{{ link.href }}" title="{{ link.label }}" label="{{ link.label }}"><i class="bi bi-{{ link.icon }}" aria-hidden="true"></i> {{ link.label }}</ui-button>
+                {% endfor %}
+              </ui-button-group>
+            </div>
+          {% endif %}
+        </aside>
+      {% endif %}
     </div>
   </div>
 

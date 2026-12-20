@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Status tiles in groups and places (#20): `StatusTile.GROUP` (an English source text, default «Services») groups a
+  module's tiles in the status column, e.g. the infrastructure it watches; `StatusTile.PLACE = status.NAV` shows a tile
+  in the navigation's footer for everyone who may use the app (admins too see it only there), `PANEL` (default) in the
+  status column. `GET /api/status/services?place=panel|nav` (nav: everyone; panel as before), `group`, `group_key`
+  and `place` in every tile.
+- Status column (#21): for admins (or everyone with `status.everyone`) a column on the right of every page in the
+  navigation's style: «Critical» and «Warnings» as sections of their own, then the tiles that are fine by group, every
+  tile with its summary, tinted green, yellow or red, the details in a popover to the left; at its end the admins'
+  pages («Settings»). Below lg (navigation as a drawer) a strip under the top bar that opens on a click.
+  `--app-status-width` (16rem).
 - Compression: the web app sends HTML, JS, CSS, JSON and SVG gzipped (`webcomponents.delivery.install_compression`,
   static files compressed once and kept in memory, weak ETags); a page with its modules comes to about a quarter of
   the bytes. `config.yaml` `app.compress: false` switches it off.
@@ -34,6 +44,9 @@ All notable changes to this project are documented in this file.
   of the source.
 
 ### Changed
+- Layout (#21): the page has no maximal width any more (was 1920px) and starts and ends at the navigation's distance
+  from the window's edges (`--app-sidebar-inset`) from lg on. The status tiles left the navigation's footer for the
+  status column (no more row of dots there); «Settings» moved from the navigation into the status column.
 - Profile «Rules»: the dialogs of existing rules load their form when they open (or when the pointer or focus
   reaches their button; `GET /profile/notifications?form=<id>|base-<severity>`, `flaskspark/rule-forms.js`) instead
   of carrying every rule's options in the page; «Add a rule» keeps its form in the page (#19).

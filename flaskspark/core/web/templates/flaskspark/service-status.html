@@ -1,3 +1,5 @@
-{#- The status of the services (flaskspark.core.status, GET /api/status/services) in the sidebar's footer, for admins. #}
-<ui-service-status src="{{ url_for('api_status_services') }}" interval="30" topic="ev.all.services"></ui-service-status>
+{#- The status tiles (flaskspark.core.status, GET /api/status/services): `status_place` "panel" (the status column on
+    the right, admins) or "nav" (the tiles modules put into the navigation's footer, everyone). #}
+{% set status_place = status_place | default("panel") %}
+<ui-service-status place="{{ status_place }}" src="{{ url_for('api_status_services', place=status_place) }}" interval="30" topic="ev.all.services"></ui-service-status>
 <script type="module" src="{{ url_for('static', filename='flaskspark/js/ui-service-status.js') }}"></script>
