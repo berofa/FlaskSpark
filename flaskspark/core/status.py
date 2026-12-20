@@ -296,7 +296,8 @@ class StatusTile(ABC):
 
     @abstractmethod
     def fill(self, t: dict, ctx: StatusContext) -> None:
-        """Complete the tile `t`: summary, details, level."""
+        """Complete the tile `t`: summary, details, level. `t["hidden"] = True` leaves the tile out this time (e.g. the
+        tiles of a source that is not set up or does not answer, while one tile of their group tells why)."""
 
 
 def service_base(t: dict, ctx: StatusContext) -> None:
@@ -407,6 +408,8 @@ def collect(cfg, now: float | None = None, ctx: StatusContext | None = None,
             t = {**tile.meta(), "level": ERROR, "summary": _("tile failed"), "details": [], "instances": [],
                  "since": None}
             problem(t, _("Error"), str(exc))
+        if t.pop("hidden", False):
+            continue
         out.append(t)
     return out
 

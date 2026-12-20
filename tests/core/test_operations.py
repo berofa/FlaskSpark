@@ -747,3 +747,12 @@ def test_status_placed(monkeypatch):
     assert status.placed(None, status.PANEL) and not status.placed(None, status.NAV)
     monkeypatch.setattr(status, "tiles", lambda cfg: [status.WebTile(), _NavTile()])
     assert status.placed(None, status.NAV)
+
+
+def test_a_tile_may_leave_itself_out():
+    class Hidden(_InfraTile):
+        def fill(self, t, ctx):
+            t["hidden"] = True
+
+    shown = [Hidden(), _NavTile()]
+    assert [t["key"] for t in status.collect(None, ctx=ctx_with(), shown=shown)] == ["agent"]
