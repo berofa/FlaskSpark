@@ -695,3 +695,64 @@ def test_a_module_command_that_cannot_start_says_why(monkeypatch, capsys):
     monkeypatch.setattr(cli, "module_commands", lambda cfg: {"hello": hello})
     assert cli.run_module_command(["hello"], "app") == 1
     assert "not at the head" in capsys.readouterr().err
+
+
+# --- groups and places of the tiles (#20) -----------------------------------------------------------------------------
+class _NavTile(status.StatusTile):
+    KEY, NAME, PLACE = "agent", "Agent", status.NAV
+
+    def fill(self, t, ctx):
+        t["summary"] = "connected"
+
+
+class _InfraTile(status.StatusTile):
+    KEY, NAME, GROUP = "internet", "Internet", "Infrastructure"
+
+    def fill(self, t, ctx):
+        t["summary"] = "12 ms"
+
+
+class _BrokenTile(status.StatusTile):
+    KEY, NAME, GROUP, PLACE = "broken", "Broken", "Infrastructure", status.NAV
+
+    def fill(self, t, ctx):
+        raise RuntimeError("boom")
+
+
+def test_status_tiles_name_their_group_and_place():
+    shown = [status.WebTile(), _InfraTile(), _NavTile(), _BrokenTile()]
+    web, infra, nav, broken = status.collect(None, ctx=ctx_with([instance("web")]), shown=shown)
+    assert (web["group"], web["group_key"], web["place"]) == ("Services", "Services", "panel")
+    assert (infra["group"], infra["place"], infra["summary"]) == ("Infrastructure", "panel", "12 ms")
+    assert (nav["place"], nav["summary"]) == ("nav", "connected")
+    # a failing tile keeps its group and place
+    assert (broken["group"], broken["place"], broken["level"]) == ("Infrastructure", "nav", "error")
+
+
+def test_status_collects_only_the_tiles_of_a_place():
+    filled = []
+
+    class Counting(_InfraTile):
+        def fill(self, t, ctx):
+            filled.append(self.KEY)
+
+    shown = [Counting(), _NavTile()]
+    assert [t["key"] for t in status.collect(None, ctx=ctx_with(), shown=shown, place=status.NAV)] == ["agent"]
+    assert filled == []  # the column's tiles are not filled for the navigation
+    assert [t["key"] for t in status.collect(None, ctx=ctx_with(), shown=shown, place=status.PANEL)] == ["internet"]
+
+
+def test_status_placed(monkeypatch):
+    monkeypatch.setattr(status, "tiles", lambda cfg: [status.WebTile()])
+    assert status.placed(None, status.PANEL) and not status.placed(None, status.NAV)
+    monkeypatch.setattr(status, "tiles", lambda cfg: [status.WebTile(), _NavTile()])
+    assert status.placed(None, status.NAV)
+
+
+def test_a_tile_may_leave_itself_out():
+    class Hidden(_InfraTile):
+        def fill(self, t, ctx):
+            t["hidden"] = True
+
+    shown = [Hidden(), _NavTile()]
+    assert [t["key"] for t in status.collect(None, ctx=ctx_with(), shown=shown)] == ["agent"]

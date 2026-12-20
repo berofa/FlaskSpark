@@ -122,6 +122,15 @@ def home_entry() -> bool:
     return getattr(current_app.view_functions.get(endpoint), "view_class", None) is HomeView
 
 
+def _status_placed(cfg, place: str) -> bool:
+    from flaskspark.core import status
+
+    try:
+        return status.placed(cfg, place)
+    except Exception:  # noqa: BLE001 - the layout must render
+        return False
+
+
 def context(cfg, theme, manifests, locales: list[str]) -> dict:
     groups = navigation(manifests)
     return {
@@ -135,6 +144,8 @@ def context(cfg, theme, manifests, locales: list[str]) -> dict:
         "page_sections": lambda page: page_sections(manifests, page),
         # config.yaml status.everyone: the services' status in the sidebar for everyone (else admins only)
         "status_for_me": lambda: web.can(web.ADMIN) or bool(_config.load().section("status").get("everyone", False)),
+        # the tiles modules put into the navigation (StatusTile.PLACE = NAV): for everyone, when there are any
+        "status_in_nav": lambda: _status_placed(cfg, "nav"),
         # config.yaml app.sign_out: false leaves «Sign out» out of the sidebar (e.g. a sign-in that is the company's)
         "sign_out": lambda: bool(_config.load().section("app").get("sign_out", True)),
         # config.yaml app.home_title: false leaves the start page's title (the app's name) out

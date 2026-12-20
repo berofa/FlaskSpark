@@ -36,6 +36,9 @@ from .service import process_name
 log = logging.getLogger(__name__)
 
 OK, WARNING, ERROR = "ok", "warning", "error"
+PANEL, NAV = "panel", "nav"  # where a tile shows (StatusTile.PLACE): the status column (admins) or the navigation (everyone)
+PLACES = (PANEL, NAV)
+SERVICES_GROUP = N_("Services")  # the group of a tile that names none (StatusTile.GROUP)
 ERROR_CHARS = 120  # characters of an error in a tile's row; the whole text goes along (the page shows it on a click)
 TOPIC = "services"  # events.emit(TOPIC): the status tiles reload (ev.all.services)
 
@@ -271,20 +274,30 @@ class StatusTile(ABC):
     SERVICE: str = ""
     UNIT: str = ""  # its systemd unit, default the ServiceInfo.unit of SERVICE (the fallback without the directory)
     HREF: str = ""  # a page with more about it: the tile links there (e.g. a module's list page)
+    #: its group in the status column (an English source text, N_()), e.g. the infrastructure a module watches
+    GROUP: str = SERVICES_GROUP
+    #: where it shows: PANEL, the status column (admins, or everyone with status.everyone), or NAV, the navigation's
+    #: footer for everyone who may use the app (admins too see it only there), always as a tile
+    PLACE: str = PANEL
+
+    def meta(self) -> dict:
+        """What every tile says of itself, before and without fill()."""
+        return {"key": self.KEY, "name": _(self.NAME), "service": self.SERVICE,
+                "process": process_name(self.SERVICE) if self.SERVICE else "",
+                "group": _(self.GROUP), "group_key": self.GROUP, "place": self.PLACE, "href": self.HREF}
 
     def base(self, ctx: StatusContext) -> dict:
         """The tile before fill(): from the service's instances in the directory, or empty without a service."""
-        t = {"key": self.KEY, "name": _(self.NAME), "service": self.SERVICE,
-             "process": process_name(self.SERVICE) if self.SERVICE else "",
-             "unit": self.UNIT or (ctx.unit_of(self.SERVICE) if self.SERVICE else ""), "level": OK,
-             "summary": "", "details": [], "instances": [], "since": None, "href": self.HREF}
+        t = {**self.meta(), "unit": self.UNIT or (ctx.unit_of(self.SERVICE) if self.SERVICE else ""), "level": OK,
+             "summary": "", "details": [], "instances": [], "since": None}
         if self.SERVICE:
             service_base(t, ctx)
         return t
 
     @abstractmethod
     def fill(self, t: dict, ctx: StatusContext) -> None:
-        """Complete the tile `t`: summary, details, level."""
+        """Complete the tile `t`: summary, details, level. `t["hidden"] = True` leaves the tile out this time (e.g. the
+        tiles of a source that is not set up or does not answer, while one tile of their group tells why)."""
 
 
 def service_base(t: dict, ctx: StatusContext) -> None:
@@ -374,21 +387,29 @@ def tiles(cfg) -> list[StatusTile]:
     return [t for t in shown if t is not None]
 
 
+def placed(cfg, place: str) -> bool:
+    """Is there a tile for `place` (PANEL, NAV)? Without filling any."""
+    return any(t.PLACE == place for t in tiles(cfg))
+
+
 def collect(cfg, now: float | None = None, ctx: StatusContext | None = None,
-            shown: list[StatusTile] | None = None) -> list[dict]:
+            shown: list[StatusTile] | None = None, place: str | None = None) -> list[dict]:
+    """The tiles filled, in the order shown; with `place` only those of that place (the others are not filled)."""
     ctx = ctx or StatusContext(cfg, now)
     out = []
     for tile in tiles(cfg) if shown is None else shown:
+        if place and tile.PLACE != place:
+            continue
         try:
             t = tile.base(ctx)
             tile.fill(t, ctx)
         except Exception as exc:  # noqa: BLE001 - one broken tile must not take the others with it
             log.exception("status tile %s", tile.KEY)
-            t = {"key": tile.KEY, "name": _(tile.NAME), "service": tile.SERVICE,
-                 "process": process_name(tile.SERVICE) if tile.SERVICE else "", "level": ERROR,
-                 "summary": _("tile failed"), "details": [], "instances": [], "since": None,
-                 "href": getattr(tile, "HREF", "")}
+            t = {**tile.meta(), "level": ERROR, "summary": _("tile failed"), "details": [], "instances": [],
+                 "since": None}
             problem(t, _("Error"), str(exc))
+        if t.pop("hidden", False):
+            continue
         out.append(t)
     return out
 
