@@ -44,6 +44,32 @@ export function computePlacement(anchor, box, viewport, preferred = "top", optio
   return { placement, left, top, arrow: centerY - top };
 }
 
+/**
+ * Position a floating box at the mouse pointer (a tooltip that follows the pointer, like the game sites' item
+ * tooltips): above and to the right of the pointer; below when there is no room above, left of it when there is
+ * no room to the right, always inside the viewport.
+ *
+ * @param {{x:number, y:number}} point  the pointer in viewport pixels
+ * @param {{width:number, height:number}} box  size of the floating box
+ * @param {{width:number, height:number}} viewport
+ * @param {{gap?:number, margin?:number, cursor?:number}} [options]  gap to the pointer, minimum distance to the
+ *   viewport edge, height of the pointer below its hot spot (the box keeps clear of it when it goes below)
+ * @returns {{placement:"top"|"bottom", left:number, top:number}}
+ */
+export function followPlacement(point, box, viewport, options = {}) {
+  const gap = options.gap ?? 12;
+  const margin = options.margin ?? 4;
+  const cursor = options.cursor ?? 20;
+  const above = point.y - gap - box.height;
+  const placement = above >= margin || point.y + cursor + box.height > viewport.height - margin ? "top" : "bottom";
+  let left = point.x + gap;
+  if (left + box.width > viewport.width - margin) left = point.x - gap - box.width;
+  left = Math.max(margin, Math.min(left, viewport.width - box.width - margin));
+  const top = Math.max(margin, Math.min(placement === "top" ? above : point.y + cursor,
+                                        viewport.height - box.height - margin));
+  return { placement, left, top };
+}
+
 const SIDES = ["top", "bottom", "left", "right"];
 const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
 

@@ -54,6 +54,7 @@ export class TipElement extends ShadowComponentElement {
       html: this.hasAttribute("html"),
       customClass: [HOST_TOKENS_CLASS, this.getAttribute("custom-class") || ""].filter(Boolean).join(" "),
       animation: this.getAttribute("animation") !== "false",
+      follow: this.hasAttribute("follow"),
     };
   }
 

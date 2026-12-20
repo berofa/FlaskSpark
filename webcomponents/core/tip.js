@@ -1,5 +1,5 @@
 import { escapeHtml } from "./escape.js";
-import { computePlacement, resolvePlacement } from "./placement.js";
+import { computePlacement, followPlacement, resolvePlacement } from "./placement.js";
 import { sanitizeHtml } from "./sanitize.js";
 import { afterTransition } from "./transitions.js";
 
@@ -16,7 +16,7 @@ const open = new Set();
  * animation, enable / disable, events <prefix>:show / shown / hide / hidden / inserted on `events`.
  *
  * `root`: where the box is inserted (a component's shadow root, or document.body for plain markup).
- * `options()`: { title, content, html, sanitize, placement, offset, delay, trigger, customClass, animation,
+ * `options()`: { title, content, html, sanitize, placement, offset, delay, trigger, customClass, animation, follow,
  *   titleSlot, contentSlot, reference }.
  */
 export class Tip {
@@ -75,9 +75,15 @@ export class Tip {
   #wire() {
     const t = this.trigger;
     t.addEventListener("pointerenter", (event) => {
+      this.pointer = { x: event.clientX, y: event.clientY };
       if (this.#triggers().has("hover") && event.pointerType !== "touch") this.#schedule("show");
     });
+    t.addEventListener("pointermove", (event) => {
+      this.pointer = { x: event.clientX, y: event.clientY };
+      if (this.#options().follow && this.isShown && !this.pinned) this.update();
+    });
     t.addEventListener("pointerleave", (event) => {
+      this.pointer = null; // keyboard focus later: placed at the trigger
       if (this.#triggers().has("hover") && !this.pinned && !this.#overBox(event)) this.#schedule("hide");
     });
     t.addEventListener("focusin", () => {
@@ -216,6 +222,19 @@ export class Tip {
     if (side === "end") side = rtl ? "left" : "right";
     if (side === "auto") side = fallback;
     const offset = String(options.offset ?? (this.kind === "popover" ? "0,8" : "0,6")).split(",").map((v) => Number.parseFloat(v) || 0);
+    const arrow = this.box.querySelector(`.${this.kind}-arrow`);
+    if (options.follow && this.pointer) {
+      // follow: at the mouse pointer (above and right of it), without an arrow
+      const size = { width: this.box.offsetWidth, height: this.box.offsetHeight };
+      const viewport = { width: document.documentElement.clientWidth, height: window.innerHeight };
+      const result = followPlacement(this.pointer, size, viewport, { gap: offset[1] || 12 });
+      this.box.style.left = `${result.left}px`;
+      this.box.style.top = `${result.top}px`;
+      this.box.dataset.bsPlacement = result.placement;
+      if (arrow) arrow.hidden = true;
+      return;
+    }
+    if (arrow) arrow.hidden = false;
     const reference = (options.reference || this.trigger).getBoundingClientRect();
     const triggerRect = this.trigger.getBoundingClientRect();
     const size = { width: this.box.offsetWidth, height: this.box.offsetHeight };
@@ -229,7 +248,6 @@ export class Tip {
     this.box.dataset.bsPlacement = result.placement;
     this.box.classList.remove(...Object.values(SIDES).map((s) => `bs-${this.kind}-${s}`));
     // The arrow points at the trigger (also when the box sits at another reference).
-    const arrow = this.box.querySelector(`.${this.kind}-arrow`);
     if (arrow) {
       const center = vertical ? triggerRect.left + triggerRect.width / 2 - left : triggerRect.top + triggerRect.height / 2 - top;
       const half = (vertical ? arrow.offsetWidth : arrow.offsetHeight) / 2;

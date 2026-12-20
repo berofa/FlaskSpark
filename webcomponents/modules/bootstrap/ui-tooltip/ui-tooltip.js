@@ -10,7 +10,8 @@ import { installTipDataApi, TipElement } from "../tip-element.js";
  *
  * Attributes: text (or the slot "content" for rich content; html: the text is sanitized HTML), placement
  * ("top" default; right, bottom, left, responsive "top md:right"), trigger ("hover focus", "click", "manual"),
- * delay, offset ("x,y", default 0,6), custom-class, animation="false", disabled.
+ * delay, offset ("x,y", default 0,6), custom-class, animation="false", disabled, follow (at the mouse pointer,
+ * above and right of it, following it while it moves; keyboard focus: at the trigger).
  * Methods: show(), hide(), toggle(), update(), enable(), disable(), setContent({ title }).
  * Events (bubble): ui-tooltip:show / ui-tooltip:hide (cancelable), ui-tooltip:shown, ui-tooltip:hidden,
  * ui-tooltip:inserted. Parts: trigger, tooltip, arrow, inner.
@@ -25,7 +26,7 @@ export class UiTooltip extends TipElement {
     new URL("../../../core/tip.css", import.meta.url).href,
     new URL("./ui-tooltip.css", import.meta.url).href,
   ];
-  static observedAttributes = ["text", "placement", "trigger", "delay", "offset", "html", "custom-class", "animation", "disabled"];
+  static observedAttributes = ["text", "placement", "trigger", "delay", "offset", "html", "custom-class", "animation", "disabled", "follow"];
 
   tipOptions() {
     const hasSlot = [...this.children].some((child) => child.slot === "content");

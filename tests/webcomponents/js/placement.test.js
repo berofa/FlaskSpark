@@ -46,3 +46,26 @@ test("unknown placement defaults to top", () => {
   const result = computePlacement(anchorAt(490, 400), box, viewport, "diagonal", { gap: 6 });
   assert.equal(result.placement, "top");
 });
+
+// --- followPlacement: at the mouse pointer -----------------------------------------------------------------------
+
+import { followPlacement } from "../../../webcomponents/core/placement.js";
+
+test("follows the pointer above and to the right of it", () => {
+  assert.deepStrictEqual(followPlacement({ x: 300, y: 400 }, box, viewport, { gap: 12 }),
+    { placement: "top", left: 312, top: 348 });
+});
+
+test("goes below the pointer (clear of the cursor) when there is no room above", () => {
+  assert.deepStrictEqual(followPlacement({ x: 300, y: 30 }, box, viewport, { gap: 12, cursor: 20 }),
+    { placement: "bottom", left: 312, top: 50 });
+});
+
+test("goes left of the pointer at the right edge and stays inside the viewport", () => {
+  assert.deepStrictEqual(followPlacement({ x: 950, y: 400 }, box, viewport, { gap: 12 }),
+    { placement: "top", left: 838, top: 348 });
+  const tall = { width: 100, height: 790 };
+  const result = followPlacement({ x: 10, y: 400 }, tall, viewport, { gap: 12 });
+  assert.equal(result.top, 4);
+  assert.ok(result.left >= 4);
+});
