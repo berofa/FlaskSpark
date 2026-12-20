@@ -20,6 +20,9 @@
  *   --app-sidebar-inset, --app-sidebar-radius,               the docked sidebar floats: inset from the window's edges,
  *   --app-sidebar-shadow                                     rounded, with a shadow (inset 0: attached column)
  *   --app-status-width                                       the status column on the right (admins), same style
+ *   --app-gap                                                the one distance of the frame (from lg on): between the
+ *                                                            navigation, the page's columns and the status column, as
+ *                                                            far as the navigation is from the window's edges
  *   --app-radius, --app-radius-sm                            corners of cards and fields
  *   --app-shadow                                             the shadow of cards and tiles
  *   --app-card-radius, --app-card-shadow, --app-card-border  cards, tabbed cards and tiles
@@ -75,6 +78,7 @@
   --app-sidebar-inset: 1rem;
   --app-sidebar-radius: var(--bs-radius-7, 0.75rem);
   --app-status-width: 16rem;
+  --app-gap: max(var(--app-sidebar-inset), 0.75rem); /* attached sidebar (inset 0): still some room */
   --app-sidebar-bg: light-dark(color-mix(in srgb, var(--app-surface) 90%, transparent),
                                color-mix(in srgb, color-mix(in srgb, var(--app-surface) 95%, white) 90%, transparent));
   --app-sidebar-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 18px 40px rgba(15, 23, 42, 0.12);
@@ -458,6 +462,7 @@ html.theme-dark {
 
   @media (min-width: 1024px) {
     padding-block: var(--app-sidebar-inset);
+    padding-inline: var(--app-gap);
   }
 }
 
@@ -590,7 +595,7 @@ html.theme-dark {
 .app-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: 1rem;
+  gap: var(--app-gap);
 }
 
 .app-tile {
@@ -651,7 +656,7 @@ html.theme-dark {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 1rem;
+  gap: var(--app-gap);
 
   /* A child with .app-area begins a group of sections with a title of its own (e.g. «Hardware» on the start page):
      more room above it than between the cards of a group (not above the first one). */
@@ -679,7 +684,7 @@ html.theme-dark {
 .app-grid-3 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: var(--app-gap);
 
   @container (min-width: 900px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));

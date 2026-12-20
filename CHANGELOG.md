@@ -44,6 +44,7 @@ All notable changes to this project are documented in this file.
   of the source.
 
 ### Changed
+- Frame: one distance `--app-gap` (from lg on as far as the navigation is from the window's edges) between the navigation, the page (its inline padding), the page's grids (`.app-stack`, `.app-grid-*`, `.app-tiles`) and the status column.
 - Sidebar: «Sign out» beside the signed-in user's button (one row).
 - Layout (#21): the page has no maximal width any more (was 1920px) and starts and ends at the navigation's distance
   from the window's edges (`--app-sidebar-inset`) from lg on. The status tiles left the navigation's footer for the
