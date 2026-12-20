@@ -90,14 +90,23 @@
             {% if status_in_nav() %}{% with status_place = "nav" %}{% include "flaskspark/service-status.html" %}{% endwith %}{% endif %}
             {% block sidebar_footer %}{% endblock %}
             {#- The signed-in user as a button to their profile (without a profile: just the name); without a sign-in the
-                profile of the workstation, when there is one. #}
-            {% if access.signed_in and access.user_name() %}
-              <ui-button class="nav-btn app-sidebar-user{% if profile_link and request.path == profile_link %} active{% endif %}" variant="secondary" outline size="sm"
-                         {% if profile_link %}href="{{ profile_link }}" data-profile-link title="{{ _('Profile') }}"{% else %}disabled{% endif %}
-                         label="{{ access.user_name() }}" data-signed-in-user><i class="bi bi-person-circle" aria-hidden="true"></i> <span class="text-truncate">{{ access.user_name() }}</span></ui-button>
-            {% elif profile_link %}
-              <ui-button class="nav-btn app-sidebar-user{% if request.path == profile_link %} active{% endif %}" variant="secondary" outline size="sm"
-                         href="{{ profile_link }}" data-profile-link title="{{ _('Profile') }}" label="{{ _('Profile') }}"><i class="bi bi-person-gear" aria-hidden="true"></i> {{ _("Profile") }}</ui-button>
+                profile of the workstation, when there is one. «Sign out» beside it (unless config.yaml app.sign_out:
+                false); the admins' pages are in the status column. #}
+            {% set show_sign_out = access.signed_in and sign_out() %}
+            {% if (access.signed_in and access.user_name()) or profile_link or show_sign_out %}
+              <div class="app-sidebar-account">
+                {% if access.signed_in and access.user_name() %}
+                  <ui-button class="nav-btn app-sidebar-user{% if profile_link and request.path == profile_link %} active{% endif %}" variant="secondary" outline size="sm"
+                             {% if profile_link %}href="{{ profile_link }}" data-profile-link title="{{ _('Profile') }}"{% else %}disabled{% endif %}
+                             label="{{ access.user_name() }}" data-signed-in-user><i class="bi bi-person-circle" aria-hidden="true"></i> <span class="text-truncate">{{ access.user_name() }}</span></ui-button>
+                {% elif profile_link %}
+                  <ui-button class="nav-btn app-sidebar-user{% if request.path == profile_link %} active{% endif %}" variant="secondary" outline size="sm"
+                             href="{{ profile_link }}" data-profile-link title="{{ _('Profile') }}" label="{{ _('Profile') }}"><i class="bi bi-person-gear" aria-hidden="true"></i> {{ _("Profile") }}</ui-button>
+                {% endif %}
+                {% if show_sign_out %}
+                  <ui-button class="nav-btn" variant="secondary" outline size="sm" href="{{ access.logout_url }}" title="{{ _('Sign out') }} ({{ access.user_name() }})" label="{{ _('Sign out') }}" data-sign-out><i class="bi bi-box-arrow-right" aria-hidden="true"></i></ui-button>
+                {% endif %}
+              </div>
             {% endif %}
             <ui-button-group size="sm" label="{{ _('Colour mode') }}">
               <ui-button class="nav-btn app-mode-btn" variant="secondary" outline data-theme-value="system" title="{{ _('System') }}" label="{{ _('Colour mode: system') }}"><i class="bi bi-circle-half" aria-hidden="true"></i></ui-button>
@@ -115,12 +124,6 @@
                              title="{{ code | upper }}" label="{{ _('Language') }}: {{ code | upper }}"{% if code == language_cookie %} active aria-pressed="true"{% endif %}>{{ code | upper }}</ui-button>
                 {% endfor %}
               </ui-button-group>
-            {% endif %}
-            {% if access.signed_in and sign_out() %}
-              {#- «Sign out» (unless config.yaml app.sign_out: false); the admins' pages are in the status column. #}
-              <div class="app-sidebar-account">
-                <ui-button class="nav-btn" variant="secondary" outline size="sm" href="{{ access.logout_url }}" title="{{ _('Sign out') }} ({{ access.user_name() }})" label="{{ _('Sign out') }}" data-sign-out><i class="bi bi-box-arrow-right" aria-hidden="true"></i></ui-button>
-              </div>
             {% endif %}
           </div>
         </div>

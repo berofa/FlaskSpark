@@ -398,3 +398,12 @@ def test_the_status_column_for_admins_with_their_pages(sso, monkeypatch):
     monkeypatch.setattr(status, "placed", lambda cfg, place: place == status.NAV)
     user = client_for(sso, "user").get("/").get_data(as_text=True)
     assert 'place="nav"' in user and "app-status-wrap" not in user
+
+
+def test_sign_out_beside_the_profile(sso):
+    """«Sign out» in one row with the signed-in user's button (.app-sidebar-account)."""
+    import re
+
+    html = client_for(sso, "user").get("/").get_data(as_text=True)
+    row = re.search(r'<div class="app-sidebar-account">(.*?)</div>', html, re.S).group(1)
+    assert "data-signed-in-user" in row and "data-sign-out" in row
