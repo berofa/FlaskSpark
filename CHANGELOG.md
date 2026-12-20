@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `.row.app-row` (a Bootstrap row whose columns are the page's: `--app-gap` between them; Bootstrap 6's `g-3` is only 0.5rem), `.app-mb` / `.app-mt` (the frame's distance below/above a section).
 - Status tiles in groups and places (#20): `StatusTile.GROUP` (an English source text, default «Services») groups a
   module's tiles in the status column, e.g. the infrastructure it watches; `StatusTile.PLACE = status.NAV` shows a tile
   in the navigation's footer for everyone who may use the app (admins too see it only there), `PANEL` (default) in the

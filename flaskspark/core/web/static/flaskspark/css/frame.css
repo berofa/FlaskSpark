@@ -680,6 +680,17 @@ html.theme-dark {
 /* The title of such an area (.app-section-title in it) a little larger than a section's. */
 .app-area .app-section-title { font-size: 1.15rem; }
 
+/* The frame's distance below or above a section of the page (instead of Bootstrap's mb-3/mt-3, only 0.5rem in 6). */
+.app-mb { margin-block-end: var(--app-gap); }
+.app-mt { margin-block-start: var(--app-gap); }
+
+/* A Bootstrap row whose columns are columns of the page (e.g. <div class="row app-row">): the frame's distance between
+   them (Bootstrap 6's g-3 is only 0.5rem). */
+.row.app-row {
+  --bs-gutter-x: var(--app-gap);
+  --bs-gutter-y: var(--app-gap);
+}
+
 .app-grid-2,
 .app-grid-3 {
   display: grid;
