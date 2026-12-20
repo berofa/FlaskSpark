@@ -19,6 +19,7 @@
  *   --app-sidebar-bg, --app-sidebar-width                    the docked sidebar: its background (milky), its width
  *   --app-sidebar-inset, --app-sidebar-radius,               the docked sidebar floats: inset from the window's edges,
  *   --app-sidebar-shadow                                     rounded, with a shadow (inset 0: attached column)
+ *   --app-status-width                                       the status column on the right (admins), same style
  *   --app-radius, --app-radius-sm                            corners of cards and fields
  *   --app-shadow                                             the shadow of cards and tiles
  *   --app-card-radius, --app-card-shadow, --app-card-border  cards, tabbed cards and tiles
@@ -73,6 +74,7 @@
   --app-sidebar-width: 18rem;
   --app-sidebar-inset: 1rem;
   --app-sidebar-radius: var(--bs-radius-7, 0.75rem);
+  --app-status-width: 16rem;
   --app-sidebar-bg: light-dark(color-mix(in srgb, var(--app-surface) 90%, transparent),
                                color-mix(in srgb, color-mix(in srgb, var(--app-surface) 95%, white) 90%, transparent));
   --app-sidebar-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 18px 40px rgba(15, 23, 42, 0.12);
@@ -169,11 +171,26 @@ body.app-body {
   min-block-size: 100vh;
 }
 
+/* The content: the top bar (below lg), the status strip (below lg; the status column from lg on), the page and the
+   theme's footer. A grid, so the status column sits beside the page from lg on and above it below. */
 .app-content {
-  display: flex;
+  display: grid;
   flex: 1 1 auto;
-  flex-direction: column;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas: "topbar" "status" "main" "footer";
   min-inline-size: 0;
+
+  > .app-topbar { grid-area: topbar; }
+  > .app-main { grid-area: main; }
+  > .app-footer { grid-area: footer; }
+  > .app-status-wrap { grid-area: status; }
+
+  @media (min-width: 1024px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 1fr auto;
+    grid-template-areas: "main status" "footer status";
+  }
 }
 
 /* The docked sidebar floats like the opened drawer on phones: inset from the window's edges, rounded, with a shadow.
@@ -429,14 +446,86 @@ html.theme-dark {
 }
 
 /* --- Main column --------------------------------------------------------------------------------------------------- */
+/* No maximal width: the page takes the room between the navigation and the status column. From lg on it starts and
+   ends at the navigation's distance from the window's edges. */
 .app-main {
-  flex: 1 1 auto;
   inline-size: 100%;
-  max-inline-size: 1920px;
-  margin-block: 0;
-  margin-inline: auto;
+  min-inline-size: 0;
+  margin: 0;
   padding-block: 2rem;
   container-type: inline-size; /* page layouts react to the space next to the sidebar */
+
+  @media (min-width: 1024px) {
+    padding-block: var(--app-sidebar-inset);
+  }
+}
+
+/* --- Status column: the status tiles and the admins' pages ----------------------------------------------------------
+ * From lg on a column on the right in the navigation's style (sticky, inset, rounded, with a shadow); below lg a strip
+ * under the top bar that opens on a click (<ui-service-status place="panel">, collapsed). */
+.app-status-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  box-sizing: border-box;
+  margin-block: 0.75rem 0;
+  margin-inline: 0.75rem;
+  padding: 0.5rem;
+  border: 1px solid var(--app-chrome-border);
+  border-radius: var(--app-sidebar-radius);
+  background: var(--app-sidebar-bg);
+  box-shadow: var(--app-sidebar-shadow);
+  backdrop-filter: blur(var(--app-chrome-blur)) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--app-chrome-blur)) saturate(1.2);
+
+  > ui-service-status { flex: 0 0 auto; }
+
+  /* Collapsed below lg: only the heading with the counts. */
+  &:has(ui-service-status[collapsed]) .app-status-admin { display: none; }
+
+  @media (min-width: 1024px) {
+    --_attached: min(1px, calc(var(--app-sidebar-inset) * 100));
+    position: sticky;
+    inset-block-start: var(--app-sidebar-inset);
+    align-self: start;
+    inline-size: var(--app-status-width);
+    block-size: calc(100vh - 2 * var(--app-sidebar-inset));
+    margin-block: var(--app-sidebar-inset);
+    margin-inline: 0 var(--app-sidebar-inset);
+    padding-block: 1.25rem 1rem;
+    padding-inline: 0.75rem;
+    overflow-y: auto;
+    border: var(--_attached) solid var(--app-chrome-border);
+    border-inline-start-width: 1px;
+    border-radius: min(var(--app-sidebar-radius), calc(var(--app-sidebar-inset) * 100));
+    scrollbar-width: thin;
+    scrollbar-color: var(--app-border) transparent;
+
+    @container style(--app-sidebar-inset: 0) {
+      box-shadow: none;
+    }
+  }
+}
+
+/* The admins' pages at the end of the column, kept in sight while a long column scrolls. */
+.app-status-admin {
+  margin-block-start: auto;
+
+  @media (min-width: 1024px) {
+    position: sticky;
+    inset-block-end: -1rem; /* over the column's padding */
+    margin-block-end: -1rem;
+    margin-inline: -0.75rem;
+    padding-block: 0.75rem 1rem;
+    padding-inline: 0.75rem;
+    border-block-start: 1px solid var(--app-chrome-border);
+    background: var(--app-sidebar-bg);
+    backdrop-filter: blur(var(--app-chrome-blur)) saturate(1.2);
+    -webkit-backdrop-filter: blur(var(--app-chrome-blur)) saturate(1.2);
+  }
+
+  ui-button-group { display: flex; inline-size: 100%; }
+  ui-button { flex: 1 1 auto; }
 }
 
 .app-footer {

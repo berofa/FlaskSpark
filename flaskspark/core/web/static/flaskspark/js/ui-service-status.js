@@ -1,28 +1,35 @@
 /**
- * <ui-service-status>: the status of the application's services in the sidebar (flaskspark.core.status), for admins.
+ * <ui-service-status>: the status tiles of the application (flaskspark.core.status), in one of two places.
  *
- *   <ui-service-status src="/api/status/services" interval="30" topic="ev.all.services"></ui-service-status>
+ *   <ui-service-status place="panel" src="/api/status/services?place=panel" interval="30" topic="ev.all.services">
+ *   <ui-service-status place="nav" src="/api/status/services?place=nav" ...>
  *
- * Collapsed (default) it shows a one-line summary, a tile for each service with a warning or a problem and a row of
- * small dots for the services that run fine. Expanded (a click on the heading, remembered per browser) it shows a
- * tile per service: a coloured dot (ok, warning, error), the name and a short summary. A tile with a page of its own
- * (href) links there. Hovering or focusing a tile or a dot shows the details (instances, version, memory, findings);
- * an error row shows the error shortened, a click on it the whole message in a dialog.
+ * place="panel" (the status column on the right, for admins): a heading with the counts, then «Critical» (the tiles
+ * with an error) and «Warnings» as sections of their own, then the tiles that are fine, by their group (StatusTile.GROUP).
+ * Every tile shows a coloured dot, its name and a short summary, tinted green, yellow or red. Below 1024px (the
+ * navigation is a drawer) the column is a strip at the top: only the heading, a click opens it (remembered per browser).
+ * place="nav" (the navigation's footer, for everyone): the tiles modules put there (StatusTile.PLACE = NAV), always as
+ * tiles, without heading.
  *
- * Data: GET `src` (default /api/status/services) every `interval` seconds while the page is visible, and at once
- * when the server announces a change on the live channel (`topic`, default ev.all.services; the guardian sends it
- * after each run). Texts through the app's translations (flaskspark/i18n.js).
+ * A tile with a page of its own (href) links there. Hovering or focusing a tile shows the details (instances, version,
+ * memory, findings) in a popover (to the left in the column, to the right in the navigation); an error row shows the
+ * error shortened, a click on it the whole message in a dialog.
+ *
+ * Data: GET `src` every `interval` seconds while the page is visible, and at once when the server announces a change on
+ * the live channel (`topic`, default ev.all.services; the guardian sends it after each run). Texts through the app's
+ * translations (flaskspark/i18n.js).
  */
 import { registerComponent } from "webcomponents/core/registry.js";
 import { LightComponentElement } from "webcomponents/core/light-component-element.js";
 import { preload, t } from "flaskspark/i18n.js";
 import { pushChannel } from "flaskspark/push-channel.js";
 
-const STORE = "flaskspark.services.open";
+const STORE = "flaskspark.status.open";
+const SMALL = matchMedia("(width < 1024px)");  // the navigation is a drawer: the column is a strip at the top
 const TEXTS = [
-  "OK", "Warning", "Problem", "Services", "Status of the services", "{n} running", "1 warning", "{n} warnings",
-  "1 problem", "{n} problems", "Show problems only", "Show all services", "Close", "Error", "Show the whole message",
-  "Status not available",
+  "OK", "Warning", "Problem", "Status", "Status of the services", "{n} running", "1 warning", "{n} warnings",
+  "1 problem", "{n} problems", "Critical", "Warnings", "Show the status", "Hide the status", "Close", "Error",
+  "Show the whole message", "Status not available",
 ];
 
 function esc(text) {
@@ -39,7 +46,7 @@ function level(name) {
 }
 
 export class UiServiceStatus extends LightComponentElement {
-  static observedAttributes = ["src", "interval", "topic"];
+  static observedAttributes = ["src", "interval", "topic", "place"];
   static stylesheet = new URL("../css/ui-service-status.css", import.meta.url).href;
 
   data = null;
@@ -65,7 +72,7 @@ export class UiServiceStatus extends LightComponentElement {
         UiServiceStatus.#showError(error.dataset.label, error.dataset.full);
         return;
       }
-      if (!event.target.closest(".ui-service-status__toggle")) return;
+      if (!event.target.closest(".ui-service-status__toggle") || !SMALL.matches) return;
       this.#open = !this.#open;
       try {
         localStorage.setItem(STORE, this.#open ? "1" : "0");
@@ -77,10 +84,15 @@ export class UiServiceStatus extends LightComponentElement {
     this.onVisible = () => {
       if (document.visibilityState === "visible") this.refresh();
     };
+    this.onMedia = () => this.requestRender();
+  }
+
+  get place() {
+    return this.getAttribute("place") === "nav" ? "nav" : "panel";
   }
 
   get src() {
-    return this.getAttribute("src") || "/api/status/services";
+    return this.getAttribute("src") || `/api/status/services?place=${this.place}`;
   }
 
   connectedCallback() {
@@ -95,6 +107,7 @@ export class UiServiceStatus extends LightComponentElement {
       if (document.visibilityState === "visible") this.refresh();
     }, seconds * 1000);
     document.addEventListener("visibilitychange", this.onVisible);
+    SMALL.addEventListener("change", this.onMedia);
     const channel = pushChannel();
     const off = channel.subscribe(this.getAttribute("topic") || "ev.all.services", () => this.refresh());
     const resync = () => this.refresh();
@@ -109,6 +122,7 @@ export class UiServiceStatus extends LightComponentElement {
     clearInterval(this.#timer);
     this.#timer = null;
     document.removeEventListener("visibilitychange", this.onVisible);
+    SMALL.removeEventListener("change", this.onMedia);
     this.#off?.();
     this.#off = null;
   }
@@ -162,11 +176,11 @@ export class UiServiceStatus extends LightComponentElement {
     dialog.show();
   }
 
-  #popover(s, trigger, attrs = "") {
+  #popover(s, trigger) {
     // Texts outside the template literals: the extraction of the core's catalogue (scripts/core-i18n) finds them there.
     const whole = t("Show the whole message");
     return `
-      <ui-popover class="ui-service-status__pop" trigger="hover focus" ${attrs || `placement="right"`}>
+      <ui-popover class="ui-service-status__pop" trigger="hover focus" placement="${this.place === "nav" ? "right" : "left"}">
         ${trigger}
         <span slot="heading" class="ui-service-status__heading">
           <span class="ui-service-status__title">${esc(s.name)}
@@ -193,13 +207,13 @@ export class UiServiceStatus extends LightComponentElement {
         </${s.href ? "a" : "button"}>`);
   }
 
-  // The box sits above the whole row of dots at its width (only the arrow follows the dot), so it covers none of
-  // the other dots and they stay reachable by hover.
-  #dot(s) {
-    return this.#popover(s, `
-        <${trigger(s)} class="ui-service-status__chip ui-service-status__tile--${esc(s.level)}" title="${esc(s.name)}" aria-label="${esc(s.name)}: ${esc(level(s.level))}, ${esc(s.summary)}">
-          <span class="ui-service-status__dot" aria-hidden="true"></span>
-        </${s.href ? "a" : "button"}>`, ` placement="top" anchor=".ui-service-status__dots" fit-anchor`);
+  /** A section of the column: its heading and its tiles (nothing without tiles). */
+  #section(heading, tiles, kind = "") {
+    if (!tiles.length) return "";
+    return `<section class="ui-service-status__section${kind ? ` ui-service-status__section--${kind}` : ""}">
+      <h2 class="ui-service-status__group">${esc(heading)}</h2>
+      ${tiles.map((s) => this.#tile(s)).join("")}
+    </section>`;
   }
 
   // "12 running" or "10 running · 1 warning · 1 problem"
@@ -211,28 +225,51 @@ export class UiServiceStatus extends LightComponentElement {
     return parts.join(" · ");
   }
 
+  /** The column: critical, warnings, then the tiles that are fine by group (in the order of their first tile). */
+  #sections(services) {
+    const groups = new Map();
+    for (const s of services.filter((s) => s.level === "ok")) {
+      const key = s.group_key || s.group || "";
+      if (!groups.has(key)) groups.set(key, { heading: s.group || t("Status"), tiles: [] });
+      groups.get(key).tiles.push(s);
+    }
+    return this.#section(t("Critical"), services.filter((s) => s.level === "error"), "error")
+      + this.#section(t("Warnings"), services.filter((s) => s.level === "warning"), "warning")
+      + [...groups.values()].map((g) => this.#section(g.heading, g.tiles)).join("");
+  }
+
+  #worst(services) {
+    return services.some((s) => s.level === "error") ? "error"
+      : services.some((s) => s.level === "warning") ? "warning" : "ok";
+  }
+
   render() {
     if (!this.#ready || (!this.data && !this.error)) return "";
     const services = this.data?.services || [];
+    const none = `<p class="ui-service-status__none">${esc(t("Status not available"))}</p>`;
+    if (this.place === "nav") {
+      if (this.error && !this.data) return "";
+      return `<div class="ui-service-status ui-service-status--nav">${services.map((s) => this.#tile(s)).join("")}</div>`;
+    }
+    const small = SMALL.matches;
+    const open = !small || this.#open;
+    this.toggleAttribute("collapsed", !open);
     const text = {
-      none: t("Status not available"),
       group: t("Status of the services"),
-      toggle: this.#open ? t("Show problems only") : t("Show all services"),
-      services: t("Services"),
+      toggle: open ? t("Hide the status") : t("Show the status"),
+      heading: t("Status"),
     };
-    const body = this.error && !this.data
-      ? `<p class="ui-service-status__none">${esc(text.none)}</p>`
-      : this.#open
-        ? services.map((s) => this.#tile(s)).join("")
-        : services.filter((s) => s.level !== "ok").map((s) => this.#tile(s)).join("")
-          + `<div class="ui-service-status__dots">${services.filter((s) => s.level === "ok").map((s) => this.#dot(s)).join("")}</div>`;
-    return `<div class="ui-service-status" role="group" aria-label="${esc(text.group)}">
-      <button type="button" class="ui-service-status__toggle" aria-expanded="${this.#open}"
-              title="${esc(text.toggle)}">
-        <span class="ui-service-status__group">${esc(text.services)}</span>
+    const body = this.error && !this.data ? none : this.#sections(services);
+    const worst = this.data ? this.#worst(services) : "";
+    return `<div class="ui-service-status ui-service-status--panel" role="group" aria-label="${esc(text.group)}">
+      <button type="button" class="ui-service-status__toggle"${small ? ` aria-expanded="${open}" title="${esc(text.toggle)}"` : ` tabindex="-1"`}>
+        ${worst ? `<span class="ui-service-status__dot ui-service-status__dot--${worst}" aria-hidden="true"></span>` : ""}
+        <span class="ui-service-status__group">${esc(text.heading)}</span>
         <span class="ui-service-status__count">${this.data ? esc(this.#counts(services)) : ""}</span>
         <svg class="ui-service-status__chevron" xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708"/></svg>
-      </button>${body}</div>`;
+      </button>
+      ${open ? `<div class="ui-service-status__sections">${body}</div>` : ""}
+    </div>`;
   }
 }
 

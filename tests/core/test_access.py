@@ -292,6 +292,21 @@ def test_the_services_for_everyone_when_the_app_says_so(sso, monkeypatch):
     assert "<ui-service-status" in user.get("/").get_data(as_text=True)
 
 
+def test_the_navigations_tiles_for_everyone(sso, monkeypatch):
+    """The tiles a module puts into the navigation (StatusTile.PLACE = NAV) are for everyone; the column's only for the
+    admins (#20)."""
+    from flaskspark.core import status
+
+    user, admin = client_for(sso, "user"), client_for(sso, "admin")
+    json_only = {"Accept": "application/json"}
+    monkeypatch.setattr(status, "collect", lambda cfg, place=None, **kw: [{"key": "x", "place": place}])
+    assert user.get("/api/status/services?place=nav", headers=json_only).status_code == 200
+    assert user.get("/api/status/services?place=panel", headers=json_only).status_code == 403
+    assert admin.get("/api/status/services?place=panel", headers=json_only).get_json()["services"] == [
+        {"key": "x", "place": "panel"}]
+    assert admin.get("/api/status/services?place=elsewhere", headers=json_only).status_code == 400
+
+
 
 def test_pages_of_an_area_follow_it():
     from types import SimpleNamespace
@@ -367,3 +382,19 @@ def test_the_switch_of_an_area_switches_its_pages_and_shows_them(sso):
             access.set_allowed(guests, "demo", False)
         with db.session() as s:
             s.execute(db.delete(RoleArea).where(RoleArea.area.in_(("demo.one", "demo.two"))))
+
+
+def test_the_status_column_for_admins_with_their_pages(sso, monkeypatch):
+    """The status column (#21) with the column's tiles and «Settings» for admins; for a user neither, but the tiles a
+    module puts into the navigation."""
+    from flaskspark.core import status
+
+    admin = client_for(sso, "admin").get("/").get_data(as_text=True)
+    assert 'class="app-status-wrap"' in admin and 'place="panel"' in admin
+    column = admin[admin.index('class="app-status-wrap"'):]
+    assert 'href="/settings"' in column and 'href="/settings"' not in admin[:admin.index('class="app-status-wrap"')]
+    user = client_for(sso, "user").get("/").get_data(as_text=True)
+    assert "app-status-wrap" not in user and 'place="nav"' not in user
+    monkeypatch.setattr(status, "placed", lambda cfg, place: place == status.NAV)
+    user = client_for(sso, "user").get("/").get_data(as_text=True)
+    assert 'place="nav"' in user and "app-status-wrap" not in user

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FlaskSpark \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 22:50+0100\n"
+"POT-Creation-Date: 2026-12-20 10:36+0100\n"
 "PO-Revision-Date: 2026-11-13 16:19+0100\n"
 "Last-Translator: FlaskSpark\n"
 "Language: de\n"
@@ -310,6 +310,9 @@ msgstr "Adresse"
 
 msgid "Address (empty: the key)"
 msgstr "Adresse (leer: der Schlüssel)"
+
+msgid "Administration"
+msgstr "Verwaltung"
 
 msgid "Administrators may always use everything."
 msgstr "Administratoren dürfen immer alles nutzen."
@@ -787,6 +790,9 @@ msgstr "Überschrift 6"
 
 msgid "Heartbeat"
 msgstr "Lebenszeichen"
+
+msgid "Hide the status"
+msgstr "Status ausblenden"
 
 msgid "Home"
 msgstr "Start"
@@ -1539,11 +1545,8 @@ msgstr "Teilen gibt es nur mit Anmeldung."
 msgid "Sharing saved."
 msgstr "Freigabe gespeichert."
 
-msgid "Show all services"
-msgstr "Alle Dienste zeigen"
-
-msgid "Show problems only"
-msgstr "Nur Probleme zeigen"
+msgid "Show the status"
+msgstr "Status zeigen"
 
 msgid "Show the whole message"
 msgstr "Ganze Meldung zeigen"
@@ -1599,6 +1602,9 @@ msgstr "Zustand"
 
 msgid "State directory of a module that is gone"
 msgstr "Statusverzeichnis eines Moduls, das es nicht mehr gibt"
+
+msgid "Status"
+msgstr "Status"
 
 msgid "Status not available"
 msgstr "Status nicht verfügbar"
@@ -1999,6 +2005,9 @@ msgstr "Video"
 
 msgid "Warning"
 msgstr "Warnung"
+
+msgid "Warnings"
+msgstr "Warnungen"
 
 msgid "Web"
 msgstr "Web"
