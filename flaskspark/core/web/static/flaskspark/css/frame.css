@@ -367,15 +367,19 @@ body.app-body {
 }
 
 /* The signed-in user and «Sign out» in one row. */
+/* Profile and «Sign out» as one button group over the footer's width. */
 .app-sidebar-account {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
   inline-size: 100%;
   min-inline-size: 0;
+
+  &::part(group) { display: flex; inline-size: 100%; min-inline-size: 0; }
 }
 
-/* The signed-in user (or the workstation's profile) as a button over the row's width beside «Sign out», the name cut
+/* The language choice at the end of the colour mode's row. */
+.app-sidebar-lang { margin-inline-start: auto; }
+
+/* The signed-in user (or the workstation's profile): the space of the group beside «Sign out», the name cut
    with «…». */
 .app-sidebar-user {
   display: block;

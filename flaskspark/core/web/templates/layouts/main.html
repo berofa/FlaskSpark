@@ -94,7 +94,7 @@
                 false); the admins' pages are in the status column. #}
             {% set show_sign_out = access.signed_in and sign_out() %}
             {% if (access.signed_in and access.user_name()) or profile_link or show_sign_out %}
-              <div class="app-sidebar-account">
+              <ui-button-group class="app-sidebar-account" size="sm" label="{{ _('Account') }}">
                 {% if access.signed_in and access.user_name() %}
                   <ui-button class="nav-btn app-sidebar-user{% if profile_link and request.path == profile_link %} active{% endif %}" variant="secondary" outline size="sm"
                              {% if profile_link %}href="{{ profile_link }}" data-profile-link title="{{ _('Profile') }}"{% else %}disabled{% endif %}
@@ -106,7 +106,7 @@
                 {% if show_sign_out %}
                   <ui-button class="nav-btn" variant="secondary" outline size="sm" href="{{ access.logout_url }}" title="{{ _('Sign out') }} ({{ access.user_name() }})" label="{{ _('Sign out') }}" data-sign-out><i class="bi bi-box-arrow-right" aria-hidden="true"></i></ui-button>
                 {% endif %}
-              </div>
+              </ui-button-group>
             {% endif %}
             <ui-button-group size="sm" label="{{ _('Colour mode') }}">
               <ui-button class="nav-btn app-mode-btn" variant="secondary" outline data-theme-value="system" title="{{ _('System') }}" label="{{ _('Colour mode: system') }}"><i class="bi bi-circle-half" aria-hidden="true"></i></ui-button>
@@ -114,7 +114,7 @@
               <ui-button class="nav-btn app-mode-btn" variant="secondary" outline data-theme-value="dark" title="{{ _('Dark') }}" label="{{ _('Colour mode: dark') }}"><i class="bi bi-moon" aria-hidden="true"></i></ui-button>
             </ui-button-group>
             {% if locales | length > 1 %}
-              <ui-button-group size="sm" label="{{ _('Language') }}">
+              <ui-button-group class="app-sidebar-lang" size="sm" label="{{ _('Language') }}">
                 <ui-button class="nav-btn app-lang-btn" variant="secondary" outline
                            href="{{ url_for('set_language', code='system', next=request.full_path.rstrip('?')) }}"
                            title="{{ _('Browser default') }}" label="{{ _('Language: browser default') }}"{% if language_cookie == 'system' %} active aria-pressed="true"{% endif %}><i class="bi bi-globe2" aria-hidden="true"></i></ui-button>

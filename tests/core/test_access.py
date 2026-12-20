@@ -401,9 +401,9 @@ def test_the_status_column_for_admins_with_their_pages(sso, monkeypatch):
 
 
 def test_sign_out_beside_the_profile(sso):
-    """«Sign out» in one row with the signed-in user's button (.app-sidebar-account)."""
+    """«Sign out» in one button group with the signed-in user's button (.app-sidebar-account)."""
     import re
 
     html = client_for(sso, "user").get("/").get_data(as_text=True)
-    row = re.search(r'<div class="app-sidebar-account">(.*?)</div>', html, re.S).group(1)
+    row = re.search(r'<ui-button-group class="app-sidebar-account"[^>]*>(.*?)</ui-button-group>', html, re.S).group(1)
     assert "data-signed-in-user" in row and "data-sign-out" in row
